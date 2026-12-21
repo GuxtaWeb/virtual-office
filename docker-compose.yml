@@ -37,12 +37,12 @@ services:
 
   livekit:
     image: livekit/livekit-server:latest
-    command: ['--config', '/etc/livekit.yaml']
+    command: ['--config', '/etc/livekit.yaml', '--node-ip', '127.0.0.1']
     ports:
       - '7880:7880'
       - '7881:7881'
-      # Faixa UDP pequena: mapear milhares de portas deixa o Docker Desktop lento.
-      - '50000-50100:50000-50100/udp'
+      # Uma porta UDP só (mux), fora das faixas que o Windows reserva.
+      - '7882:7882/udp'
     volumes:
       - ./infra/livekit/livekit.yaml:/etc/livekit.yaml:ro
 

@@ -17,7 +17,7 @@
 - **Prisma `7.10.1`** (`prisma`, `@prisma/client`, `@prisma/adapter-pg`). A tag `latest` aponta para 8.0.0-rc e não deve ser usada.
 - **Phaser `3.90.0`**: o usuário pediu Phaser 3.
 - Todos os `package.json` com `"type": "module"`. Imports relativos em pacotes compilados por `tsc` (`shared`, `db`, `api`) usam a extensão `.js`.
-- Portas: web `3000`, api `4000`, Postgres `5432`, Redis `6379`, LiveKit `7880`/`7881`, UDP `50000-50100`.
+- Portas: web `3000`, api `4000`, Postgres `5432`, Redis `6379`, LiveKit `7880` (HTTP/WS) e `7881` (TCP), UDP `7882` (mux). *Ajuste na implementação: o Windows reserva 50000–50059, então a faixa original não pode ser publicada.*
 - Tile `64×32` px. Velocidade de 4 tiles/s (`250 ms` por tile). Voz a 100% até 2 tiles e 0% a partir de 7, assinatura até 8 tiles, bolhas de vídeo até 3 tiles. Presença com 30 s de tolerância. Chat com no máximo 500 caracteres e páginas de 50.
 - Arte 100% original. Nenhum asset, nome ou logo do Habbo ou da Salinha.
 - Todo texto visível ao usuário em **português (pt-BR)**. Identificadores de código em inglês.
@@ -253,7 +253,7 @@ Scripts: `generate`, `build`, `migrate:deploy` (`prisma migrate deploy`), `migra
 
 **Files:** `docker-compose.yml`, `infra/postgres/init/01-test-db.sql` (cria `virtual_office_test`), `infra/livekit/livekit.yaml`, `.env.example`.
 
-- `postgres:18-alpine` (usuário/senha `vo`/`vo`, banco `virtual_office`, volume em `/var/lib/postgresql`, healthcheck `pg_isready`); `redis:8-alpine` (healthcheck `redis-cli ping`); `livekit/livekit-server:latest` com `--config /etc/livekit.yaml`, chave `devkey` com segredo de 32+ caracteres (*ajuste na implementação: versões recentes do LiveKit recusam segredo curto*), `rtc.tcp_port 7881`, `port_range 50000–50100` UDP, `use_external_ip: false`, `node_ip 127.0.0.1`.
+- `postgres:18-alpine` (usuário/senha `vo`/`vo`, banco `virtual_office`, volume em `/var/lib/postgresql`, healthcheck `pg_isready`); `redis:8-alpine` (healthcheck `redis-cli ping`); `livekit/livekit-server:latest` com `--config /etc/livekit.yaml`, chave `devkey` com segredo de 32+ caracteres (*ajuste na implementação: versões recentes do LiveKit recusam segredo curto*), `rtc.tcp_port 7881`, `rtc.udp_port 7882` (mux, uma porta só), `use_external_ip: false` e `--node-ip 127.0.0.1` na linha de comando.
 - `.env.example`: `DATABASE_URL=postgresql://vo:vo@localhost:5432/virtual_office`, `DATABASE_URL_TEST=…/virtual_office_test`, `REDIS_URL=redis://localhost:6379`, `JWT_SECRET` (≥ 32 caracteres, só para dev), `WEB_ORIGIN=http://localhost:3000`, `API_PORT=4000`, `LIVEKIT_URL=ws://localhost:7880`, `LIVEKIT_API_KEY=devkey`, `LIVEKIT_API_SECRET=devsecret-change-me-devsecret-change-me`, `NEXT_PUBLIC_API_URL=http://localhost:4000`, `NEXT_PUBLIC_LIVEKIT_URL=ws://localhost:7880`.
 
 - [ ] **Step 1:** escrever os arquivos.

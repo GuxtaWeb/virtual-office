@@ -1,13 +1,12 @@
 # LiveKit para desenvolvimento local. NÃO usar em produção (chave fixa, IP local).
+# O IP anunciado aos navegadores (127.0.0.1) vai na linha de comando: --node-ip.
 port: 7880
-bind_addresses:
-  - 0.0.0.0
 rtc:
   tcp_port: 7881
-  port_range_start: 50000
-  port_range_end: 50100
+  # Uma porta UDP só (mux). Faixas como 50000-50100 caem nas portas que o
+  # Windows/Hyper-V reserva e o Docker Desktop não consegue publicar.
+  udp_port: 7882
   use_external_ip: false
-  node_ip: 127.0.0.1
 keys:
   # Precisa bater com LIVEKIT_API_KEY / LIVEKIT_API_SECRET do .env.
   devkey: devsecret-change-me-devsecret-change-me
