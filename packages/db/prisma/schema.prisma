@@ -1,0 +1,142 @@
+// Schema do Virtual Office. Dono: agente Banco de dados (packages/db).
+// Campos Json são validados na API com os schemas zod de @vo/shared.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OfficeRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum ChatChannel {
+  OFFICE
+  ZONE
+  DM
+}
+
+model User {
+  id           String   @id @default(cuid())
+  /// Sempre em minúsculas (emailSchema de @vo/shared).
+  email        String   @unique
+  passwordHash String
+  displayName  String
+  /// AvatarAppearance (avatarAppearanceSchema).
+  avatar       Json
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions         Session[]
+  memberships      OfficeMember[]
+  invitesCreated   Invite[]
+  messagesSent     ChatMessage[] @relation("MessageSender")
+  messagesReceived ChatMessage[] @relation("MessageRecipient")
+}
+
+/// Refresh token rotativo. `family` agrupa as rotações para detectar reuso.
+model Session {
+  id           String    @id @default(cuid())
+  userId       String
+  /// sha256 do refresh token (o valor original nunca é salvo).
+  tokenHash    String    @unique
+  family       String
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  userAgent    String?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([family])
+}
+
+model Office {
+  id                String   @id @default(cuid())
+  name              String
+  currentMapVersion Int      @default(1)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  members  OfficeMember[]
+  maps     OfficeMap[]
+  invites  Invite[]
+  messages ChatMessage[]
+}
+
+model OfficeMember {
+  officeId String
+  userId   String
+  role     OfficeRole @default(MEMBER)
+  joinedAt DateTime   @default(now())
+
+  office Office @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([officeId, userId])
+  @@index([userId])
+}
+
+model Invite {
+  id          String    @id @default(cuid())
+  officeId    String
+  token       String    @unique
+  createdById String
+  expiresAt   DateTime
+  maxUses     Int
+  uses        Int       @default(0)
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  office    Office @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  createdBy User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([officeId])
+}
+
+/// Cada versão salva do mapa. `data` é um OfficeMapData (inclui as zonas).
+model OfficeMap {
+  id          String   @id @default(cuid())
+  officeId    String
+  version     Int
+  data        Json
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  office Office @relation(fields: [officeId], references: [id], onDelete: Cascade)
+
+  @@unique([officeId, version])
+}
+
+model ChatMessage {
+  id          String      @id @default(cuid())
+  officeId    String
+  channel     ChatChannel
+  /// Id estável da zona (OfficeMapData.zones[].id) quando channel = ZONE.
+  zoneId      String?
+  senderId    String
+  /// Destinatário quando channel = DM.
+  recipientId String?
+  /// dmKey(senderId, recipientId) de @vo/shared quando channel = DM.
+  dmKey       String?
+  text        String      @db.VarChar(500)
+  createdAt   DateTime    @default(now())
+
+  office    Office @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  sender    User   @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User?  @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([officeId, channel, createdAt])
+  @@index([officeId, zoneId, createdAt])
+  @@index([officeId, dmKey, createdAt])
+}
