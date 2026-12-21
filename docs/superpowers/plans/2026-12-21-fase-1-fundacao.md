@@ -253,8 +253,8 @@ Scripts: `generate`, `build`, `migrate:deploy` (`prisma migrate deploy`), `migra
 
 **Files:** `docker-compose.yml`, `infra/postgres/init/01-test-db.sql` (cria `virtual_office_test`), `infra/livekit/livekit.yaml`, `.env.example`.
 
-- `postgres:18-alpine` (usuário/senha `vo`/`vo`, banco `virtual_office`, volume em `/var/lib/postgresql`, healthcheck `pg_isready`); `redis:8-alpine` (healthcheck `redis-cli ping`); `livekit/livekit-server:latest` com `--config /etc/livekit.yaml`, chaves `devkey: secret`, `rtc.tcp_port 7881`, `port_range 50000–50100` UDP, `use_external_ip: false`, `node_ip 127.0.0.1`.
-- `.env.example`: `DATABASE_URL=postgresql://vo:vo@localhost:5432/virtual_office`, `DATABASE_URL_TEST=…/virtual_office_test`, `REDIS_URL=redis://localhost:6379`, `JWT_SECRET` (≥ 32 caracteres, só para dev), `WEB_ORIGIN=http://localhost:3000`, `API_PORT=4000`, `LIVEKIT_URL=ws://localhost:7880`, `LIVEKIT_API_KEY=devkey`, `LIVEKIT_API_SECRET=secret`, `NEXT_PUBLIC_API_URL=http://localhost:4000`, `NEXT_PUBLIC_LIVEKIT_URL=ws://localhost:7880`.
+- `postgres:18-alpine` (usuário/senha `vo`/`vo`, banco `virtual_office`, volume em `/var/lib/postgresql`, healthcheck `pg_isready`); `redis:8-alpine` (healthcheck `redis-cli ping`); `livekit/livekit-server:latest` com `--config /etc/livekit.yaml`, chave `devkey` com segredo de 32+ caracteres (*ajuste na implementação: versões recentes do LiveKit recusam segredo curto*), `rtc.tcp_port 7881`, `port_range 50000–50100` UDP, `use_external_ip: false`, `node_ip 127.0.0.1`.
+- `.env.example`: `DATABASE_URL=postgresql://vo:vo@localhost:5432/virtual_office`, `DATABASE_URL_TEST=…/virtual_office_test`, `REDIS_URL=redis://localhost:6379`, `JWT_SECRET` (≥ 32 caracteres, só para dev), `WEB_ORIGIN=http://localhost:3000`, `API_PORT=4000`, `LIVEKIT_URL=ws://localhost:7880`, `LIVEKIT_API_KEY=devkey`, `LIVEKIT_API_SECRET=devsecret-change-me-devsecret-change-me`, `NEXT_PUBLIC_API_URL=http://localhost:4000`, `NEXT_PUBLIC_LIVEKIT_URL=ws://localhost:7880`.
 
 - [ ] **Step 1:** escrever os arquivos.
 - [ ] **Step 2:** `docker compose config --quiet` → exit 0 (valida a sintaxe, não precisa do daemon).

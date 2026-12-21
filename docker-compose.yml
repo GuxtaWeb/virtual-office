@@ -1,0 +1,50 @@
+# Serviços locais do Virtual Office (desenvolvimento e testes).
+# Subir: npm run services:up    Derrubar: npm run services:down
+# Web e API rodam com Node direto (npm run dev); aqui ficam só os serviços de apoio.
+name: virtual-office
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: vo
+      POSTGRES_PASSWORD: vo
+      POSTGRES_DB: virtual_office
+    ports:
+      - '5432:5432'
+    volumes:
+      # No Postgres 18+ o volume vai em /var/lib/postgresql (não em .../data).
+      - pgdata:/var/lib/postgresql
+      # Cria o banco virtual_office_test na primeira subida.
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U vo -d virtual_office']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    # Presença e posições são efêmeras: sem persistência em disco no dev.
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  livekit:
+    image: livekit/livekit-server:latest
+    command: ['--config', '/etc/livekit.yaml']
+    ports:
+      - '7880:7880'
+      - '7881:7881'
+      # Faixa UDP pequena: mapear milhares de portas deixa o Docker Desktop lento.
+      - '50000-50100:50000-50100/udp'
+    volumes:
+      - ./infra/livekit/livekit.yaml:/etc/livekit.yaml:ro
+
+volumes:
+  pgdata:
