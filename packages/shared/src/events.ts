@@ -52,7 +52,7 @@ export interface ClientToServerEvents {
   'office:leave': (payload: Empty, ack: AckFn<null>) => void;
   'player:move': (payload: PlayerMoveInput, ack: AckFn<{ move: MoveState }>) => void;
   'chat:send': (payload: ChatSendInput, ack: AckFn<ChatMessageDto>) => void;
-  /** Fase 3. */
+  /** Fase 2 (Multiplayer): só quem está dentro de uma zona PRIVATE tranca ou destranca. */
   'zone:lock': (payload: ZoneLockInput, ack: AckFn<{ zoneId: string; locked: boolean }>) => void;
   /** Fase 3. */
   'media:state': (payload: MediaState, ack: AckFn<null>) => void;
@@ -70,7 +70,7 @@ export interface ServerToClientEvents {
   'session:replaced': (payload: Empty) => void;
   /** Fase 3. */
   'player:media': (payload: { userId: string } & MediaState) => void;
-  /** Fase 3. `byUserId` é `null` quando a tranca se desfaz sozinha. */
+  /** Fase 2 (Multiplayer). `byUserId` é `null` quando a tranca se desfaz sozinha. */
   'zone:locked': (payload: { zoneId: string; locked: boolean; byUserId: string | null }) => void;
   /** Fase 4. */
   'office:map-updated': (payload: { mapVersion: number; map: OfficeMapData }) => void;

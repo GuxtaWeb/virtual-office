@@ -391,7 +391,7 @@ Scripts: `generate`, `build`, `migrate:deploy` (`prisma migrate deploy`), `migra
 | F2-BE-02 | 2 | Backend | Users: `/me`, `PATCH /me`, `PUT /me/avatar` | F2-BE-01 |
 | F2-BE-03 | 2 | Backend | Offices: listar, criar, detalhar (com mapa) | F2-BE-01 |
 | F2-MP-01 | 2 | Multiplayer | `PresenceService` (Redis) implementando `PresenceReader`; gateway `office:join/leave` com snapshot, um socket por usuário e `session:replaced` | F1 |
-| F2-MP-02 | 2 | Multiplayer | `player:move` autoritativo (A\* + `nextAnchor` + rate limit) e `player:moved` | F2-MP-01 |
+| F2-MP-02 | 2 | Multiplayer | `player:move` autoritativo (A\* + `nextAnchor` + rate limit) e `player:moved`; tranca de sala privada (`zone:lock`, `zone:locked`, liberação automática) | F2-MP-01 |
 | F2-MP-03 | 2 | Multiplayer | Reconexão: tolerância de 30 s, `player:presence`, `player:left`; cliente `features/realtime` + `features/office` ligando socket ao `OfficeGame` | F2-MP-02, F2-GE-01 |
 | F2-GE-01 | 2 | Motor virtual | Renderer isométrico real: pisos, paredes, móveis procedurais, ordenação por profundidade, câmera, zoom inteiro, clique no tile, setas, balões de fala, nomes | F1 |
 | F2-AV-01 | 2 | Avatares | Compositor de pixel art em camadas (todos os estilos e cores de `AVATAR_STYLES`, 4 direções, parado e 4 frames de caminhada) | F1 |
@@ -400,7 +400,7 @@ Scripts: `generate`, `build`, `migrate:deploy` (`prisma migrate deploy`), `migra
 | F2-CH-01 | 2 | Chat | `ChatService` + gateway `chat:send` (OFFICE/ZONE/DM, persistência, rate limit) e `GET /offices/:id/messages` | F2-MP-01 (interface), F2-BE-03 |
 | F2-CH-02 | 2 | Chat | Painel de chat (abas Geral/Sala/Privado, histórico, envio) e balão sobre o avatar | F2-CH-01, F2-FE-01 |
 | F2-QA-01 | 2 | QA | E2E: cadastro → escritório → editar avatar; dois navegadores se veem andar e trocam mensagens | F2-* |
-| F3-VO-01 | 3 | Voz | `POST /media/token`, tranca de zona (`zone:lock`, liberação automática), salas LiveKit aberta e privada | F2 |
+| F3-VO-01 | 3 | Voz | `POST /media/token` e salas LiveKit aberta e privada (a tranca de zona passou para F2-MP) | F2 |
 | F3-VO-02 | 3 | Voz | Cliente: volume por distância, assinatura seletiva, troca de sala ao entrar e sair de zona privada, controles de microfone | F3-VO-01 |
 | F3-VI-01 | 3 | Vídeo | Bolhas de câmera na área aberta; grade estilo Meet na sala privada; compartilhamento de tela (só em sala privada); `media:state` | F3-VO-01 |
 | F3-QA-01 | 3 | QA | E2E com mídia falsa: volume muda com a distância; sala privada isola áudio; tranca recusa entrada | F3-* |
