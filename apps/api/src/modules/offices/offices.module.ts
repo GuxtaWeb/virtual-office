@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { OfficesController } from './offices.controller.js';
 import { OfficesService } from './offices.service.js';
 
 /**
@@ -7,6 +8,7 @@ import { OfficesService } from './offices.service.js';
  * escritório pessoal na mesma transação do usuário.
  */
 @Module({
+  controllers: [OfficesController],
   providers: [OfficesService],
   exports: [OfficesService],
 })

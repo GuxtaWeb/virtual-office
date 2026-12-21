@@ -9,8 +9,10 @@ import {
 } from '@vo/shared';
 import { generateToken, hashPassword, sha256, verifyPassword } from '@vo/shared/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OfficeAccessService } from '../../common/access/office-access.service.js';
 import { AuthCoreModule } from '../../common/auth/auth-core.module.js';
 import { AppException } from '../../common/errors/app-exception.js';
+import { OfficeMapService } from '../../common/maps/office-map.service.js';
 import { ConfigModule } from '../../config/config.module.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { testEnv } from '../../testing/test-env.js';
@@ -100,6 +102,9 @@ describe('AuthService (Prisma mockado)', () => {
         SessionsService,
         OfficesService,
         { provide: PrismaService, useValue: prisma },
+        // O cadastro só usa OfficesService.createWithOwner, que não lê acesso nem mapa.
+        { provide: OfficeAccessService, useValue: {} },
+        { provide: OfficeMapService, useValue: {} },
       ],
     }).compile();
     auth = moduleRef.get(AuthService);
