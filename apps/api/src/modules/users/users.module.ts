@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
 
 /**
@@ -7,6 +8,7 @@ import { UsersService } from './users.service.js';
  * `UsersService.toDto(user)` é estático: quem precisa do `UserDto` não precisa injetar nada.
  */
 @Module({
+  controllers: [UsersController],
   providers: [UsersService],
   exports: [UsersService],
 })
