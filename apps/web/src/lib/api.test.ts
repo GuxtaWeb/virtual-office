@@ -288,6 +288,170 @@ describe('onSessionExpired()', () => {
   });
 });
 
+/**
+ * LockManager falso e exclusivo: atende um pedido por vez, na ordem de chegada,
+ * como o navegador faz entre as abas da mesma origem.
+ */
+function createFakeLocks() {
+  let tail: Promise<unknown> = Promise.resolve();
+  let held = 0;
+  const request = vi.fn((name: string, callback: (lock: unknown) => unknown) => {
+    const run = tail.then(async () => {
+      held++;
+      try {
+        return await callback({ name, mode: 'exclusive' });
+      } finally {
+        held--;
+      }
+    });
+    tail = run.catch(() => undefined);
+    return run;
+  });
+  return { request, isHeld: () => held > 0 };
+}
+
+const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+describe('lock da sessão entre abas (Web Locks)', () => {
+  it('refreshSession() só chama a API com o lock "vo:session" na mão', async () => {
+    const locks = createFakeLocks();
+    vi.stubGlobal('navigator', { locks });
+    let heldDuringFetch = false;
+    fetchMock.mockImplementation(async () => {
+      heldDuringFetch = locks.isHeld();
+      return json(200, authResponse('fresh'));
+    });
+
+    await expect(mod.refreshSession()).resolves.toMatchObject({ accessToken: 'fresh' });
+    expect(mod.SESSION_LOCK_NAME).toBe('vo:session');
+    expect(locks.request).toHaveBeenCalledWith('vo:session', expect.any(Function));
+    expect(heldDuringFetch).toBe(true);
+    expect(locks.isHeld()).toBe(false);
+  });
+
+  it('duas abas renovando juntas: um refresh espera o outro terminar (o cookie gira em ordem)', async () => {
+    const locks = createFakeLocks();
+    vi.stubGlobal('navigator', { locks });
+    const events: string[] = [];
+    let n = 0;
+    fetchMock.mockImplementation(async () => {
+      const id = ++n;
+      events.push(`início ${id}`);
+      await delay(5);
+      events.push(`fim ${id}`);
+      return json(200, authResponse(`tok-${id}`));
+    });
+    const tabA = mod;
+    vi.resetModules();
+    const tabB: ApiModule = await import('./api');
+
+    const [a, b] = await Promise.all([tabA.refreshSession(), tabB.refreshSession()]);
+    expect(events).toEqual(['início 1', 'fim 1', 'início 2', 'fim 2']);
+    expect(a?.accessToken).toBe('tok-1');
+    expect(b?.accessToken).toBe('tok-2');
+    expect(tabA.getAccessToken()).toBe('tok-1');
+    expect(tabB.getAccessToken()).toBe('tok-2');
+  });
+
+  it('sem navigator.locks, renova direto, como antes', async () => {
+    vi.stubGlobal('navigator', {});
+    fetchMock.mockResolvedValueOnce(json(200, authResponse('fresh')));
+    await expect(mod.refreshSession()).resolves.toMatchObject({ accessToken: 'fresh' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('withSessionLock() espera o refresh em andamento na mesma aba', async () => {
+    const locks = createFakeLocks();
+    vi.stubGlobal('navigator', { locks });
+    const events: string[] = [];
+    fetchMock.mockImplementation(async () => {
+      events.push('refresh');
+      await delay(5);
+      return json(200, authResponse('fresh'));
+    });
+    const refreshing = mod.refreshSession();
+    const locked = mod.withSessionLock(async () => {
+      events.push('login');
+      return 'ok';
+    });
+    await expect(locked).resolves.toBe('ok');
+    await refreshing;
+    expect(events).toEqual(['refresh', 'login']);
+  });
+
+  it('um refresh recusado não apaga o token que um login trouxe enquanto ele esperava', async () => {
+    vi.stubGlobal('navigator', {});
+    let answer!: (res: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (answer = resolve)));
+    const pending = mod.refreshSession();
+    mod.setAccessToken('do-login');
+    answer(unauthorized());
+    await expect(pending).resolves.toBeNull();
+    expect(mod.getAccessToken()).toBe('do-login');
+  });
+});
+
+describe('onSessionRefreshed()', () => {
+  it('avisa cada refresh bem-sucedido, venha de onde vier', async () => {
+    const seen = vi.fn();
+    const off = mod.onSessionRefreshed(seen);
+    mod.setAccessToken('old');
+    fetchMock
+      .mockResolvedValueOnce(unauthorized())
+      .mockResolvedValueOnce(json(200, authResponse('new')))
+      .mockResolvedValueOnce(json(200, {}));
+    await mod.api('/me');
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen.mock.calls[0]![0]).toMatchObject({ accessToken: 'new', expiresIn: 900 });
+
+    off();
+    fetchMock.mockResolvedValueOnce(json(200, authResponse('newer')));
+    await mod.refreshSession();
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  it('não avisa quando não há sessão', async () => {
+    const seen = vi.fn();
+    mod.onSessionRefreshed(seen);
+    fetchMock.mockResolvedValueOnce(unauthorized());
+    await mod.refreshSession();
+    expect(seen).not.toHaveBeenCalled();
+  });
+});
+
+describe('logoutSession()', () => {
+  it('espera o refresh em andamento, avisa a API com o lock e limpa o token', async () => {
+    const locks = createFakeLocks();
+    vi.stubGlobal('navigator', { locks });
+    mod.setAccessToken('old');
+    const events: string[] = [];
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      events.push(url.slice(API.length));
+      if (url.endsWith('/auth/refresh')) {
+        await delay(5);
+        return json(200, authResponse('new'));
+      }
+      return new Response(null, { status: 204 });
+    });
+
+    void mod.refreshSession();
+    await mod.logoutSession();
+    expect(events).toEqual(['/auth/refresh', '/auth/logout']);
+    expect(fetchMock.mock.calls[1]![1]).toMatchObject({ method: 'POST', credentials: 'include' });
+    expect(headersOf(fetchMock.mock.calls[1]!).Authorization).toBeUndefined();
+    expect(locks.request).toHaveBeenCalledTimes(2);
+    expect(mod.getAccessToken()).toBeNull();
+  });
+
+  it('sem rede, encerra só a sessão local, sem rejeitar', async () => {
+    mod.setAccessToken('tok');
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(mod.logoutSession()).resolves.toBeUndefined();
+    expect(mod.getAccessToken()).toBeNull();
+  });
+});
+
 describe('apiErrorFromCode()', () => {
   it('usa o status HTTP de cada código', () => {
     expect(mod.apiErrorFromCode('ZONE_LOCKED', 'Sala trancada.')).toMatchObject({

@@ -1,6 +1,7 @@
 import {
   SOCKET_AUTH_ERROR,
-  type Ack,
+  type AckData,
+  type AckFn,
   type ClientToServerEvents,
   type ServerToClientEvents,
 } from '@vo/shared';
@@ -12,11 +13,8 @@ export type OfficeSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 export type ClientEventName = keyof ClientToServerEvents;
 export type ClientEventPayload<E extends ClientEventName> = Parameters<ClientToServerEvents[E]>[0];
-export type ClientEventAck<E extends ClientEventName> = Parameters<
-  ClientToServerEvents[E]
->[1] extends (response: Ack<infer T>) => void
-  ? T
-  : never;
+/** Dados do ack de cada evento (`AckData` do `@vo/shared`; nome mantido por compatibilidade). */
+export type ClientEventAck<E extends ClientEventName> = AckData<E>;
 
 /**
  * Conecta no Socket.IO da API (namespace padrão, só websocket). O token vai no
@@ -73,7 +71,7 @@ export function emitWithAck<E extends ClientEventName>(
       reject(new ApiError(0, 'INTERNAL', 'O servidor não respondeu a tempo. Tente de novo.'));
     }, timeoutMs);
 
-    const onAck = (res: Ack<ClientEventAck<E>>) => {
+    const onAck: AckFn<ClientEventAck<E>> = (res) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);

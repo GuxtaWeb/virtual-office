@@ -14,6 +14,9 @@ import { API_URL } from './env';
  * - Numa resposta 401 de chamada autenticada, renova a sessão uma vez e repete.
  *   O refresh é compartilhado entre chamadas simultâneas: o servidor rotaciona o
  *   cookie e trata a reapresentação de um token antigo como roubo (revoga tudo).
+ * - Entre abas, o refresh (e o login, o cadastro e o logout, que também trocam o
+ *   cookie) passa por um lock do Web Locks: um pedido por vez, cada um com o
+ *   cookie mais novo. Sem `navigator.locks`, segue sem lock.
  */
 
 /** Status HTTP de cada código de erro (fonte única em `@vo/shared`). */
@@ -46,6 +49,7 @@ const SESSION_EXPIRED_MESSAGE = 'Sua sessão expirou. Entre de novo.';
 let accessToken: string | null = null;
 let refreshing: Promise<AuthResponse | null> | null = null;
 const expiredListeners = new Set<() => void>();
+const refreshedListeners = new Set<(res: AuthResponse) => void>();
 
 export function getAccessToken(): string | null {
   return accessToken;
@@ -53,6 +57,16 @@ export function getAccessToken(): string | null {
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
+}
+
+function notify<A extends unknown[]>(listeners: Set<(...args: A) => void>, ...args: A): void {
+  for (const cb of [...listeners]) {
+    try {
+      cb(...args);
+    } catch (err) {
+      console.error('[api] erro num ouvinte da sessão', err);
+    }
+  }
 }
 
 /** Avisa quando a sessão morre (refresh recusado). Devolve a função que cancela o aviso. */
@@ -63,16 +77,36 @@ export function onSessionExpired(cb: () => void): () => void {
   };
 }
 
+/**
+ * Avisa a cada refresh bem-sucedido, venha de onde vier (bootstrap, 401, socket,
+ * renovação agendada). Devolve a função que cancela o aviso.
+ */
+export function onSessionRefreshed(cb: (res: AuthResponse) => void): () => void {
+  refreshedListeners.add(cb);
+  return () => {
+    refreshedListeners.delete(cb);
+  };
+}
+
 /** Descarta o token e avisa os interessados (store de sessão, socket...). */
 export function expireSession(): void {
   accessToken = null;
-  for (const cb of [...expiredListeners]) {
-    try {
-      cb();
-    } catch (err) {
-      console.error('[api] erro num ouvinte de sessão expirada', err);
-    }
-  }
+  notify(expiredListeners);
+}
+
+/** Nome do lock (Web Locks) que serializa, entre abas, tudo que troca o cookie de refresh. */
+export const SESSION_LOCK_NAME = 'vo:session';
+
+/**
+ * Roda `fn` com o lock da sessão: entre abas (e dentro da aba), um pedido por
+ * vez. Sem `navigator.locks`, roda direto. Dentro de `fn`, só chamadas com
+ * `auth: false`: um `refreshSession()` ali esperaria o próprio lock para sempre.
+ */
+export function withSessionLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (typeof locks?.request !== 'function') return fn();
+  // `request` resolve com o valor de `fn` (`Awaited<T>`, que é `T` aqui).
+  return locks.request(SESSION_LOCK_NAME, () => fn()) as Promise<T>;
 }
 
 /**
@@ -81,22 +115,43 @@ export function expireSession(): void {
  * servidor não responder. Chamadas simultâneas dividem a mesma requisição.
  */
 export function refreshSession(): Promise<AuthResponse | null> {
-  refreshing ??= doRefresh().finally(() => {
-    refreshing = null;
-  });
+  if (!refreshing) {
+    const replacing = accessToken;
+    refreshing = withSessionLock(() => doRefresh(replacing)).finally(() => {
+      refreshing = null;
+    });
+  }
   return refreshing;
 }
 
-async function doRefresh(): Promise<AuthResponse | null> {
+async function doRefresh(replacing: string | null): Promise<AuthResponse | null> {
   const res = await send('/auth/refresh', { method: 'POST' }, null);
   if (res.status === 401 || res.status === 403) {
-    accessToken = null;
+    // Um login pode ter trazido um token novo enquanto este pedido esperava o lock.
+    if (accessToken === replacing) accessToken = null;
     return null;
   }
   if (!res.ok) throw await toApiError(res);
   const body = (await res.json()) as AuthResponse;
   accessToken = body.accessToken;
+  notify(refreshedListeners, body);
   return body;
+}
+
+/**
+ * Encerra a sessão: avisa a API (que revoga a sessão do cookie e o apaga) e
+ * descarta o token. Nunca rejeita: sair localmente sempre funciona.
+ */
+export async function logoutSession(): Promise<void> {
+  // Um refresh em andamento troca o cookie; o logout precisa ir com o mais novo.
+  await refreshing?.catch(() => null);
+  accessToken = null;
+  try {
+    await withSessionLock(() => send('/auth/logout', { method: 'POST' }, null));
+  } catch {
+    // Sem rede: a sessão local acaba do mesmo jeito.
+  }
+  accessToken = null;
 }
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
