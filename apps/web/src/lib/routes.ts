@@ -19,6 +19,11 @@ const AUTH_PATHS = new Set(['/login', '/register']);
 /** Origem fictícia só para resolver o caminho com o parser de URL do navegador. */
 const PROBE_ORIGIN = 'http://vo.invalid';
 
+/** Primeiro valor de um parâmetro de `searchParams` (que pode vir repetido). */
+export function firstParam(value: string | readonly string[] | undefined): string | undefined {
+  return typeof value === 'string' ? value : value?.[0];
+}
+
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PATH_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),

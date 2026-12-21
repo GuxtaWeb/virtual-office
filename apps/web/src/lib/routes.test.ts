@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AFTER_LOGIN_PATH,
+  firstParam,
   isProtectedPath,
   loginPath,
   officePath,
@@ -98,5 +99,14 @@ describe('officePath()', () => {
   it('codifica o id', () => {
     expect(officePath('demo-office')).toBe('/offices/demo-office');
     expect(officePath('a/b?c')).toBe('/offices/a%2Fb%3Fc');
+  });
+});
+
+describe('firstParam()', () => {
+  it('pega o primeiro valor de um parâmetro de searchParams', () => {
+    expect(firstParam('/avatar')).toBe('/avatar');
+    expect(firstParam(['/a', '/b'])).toBe('/a');
+    expect(firstParam([])).toBeUndefined();
+    expect(firstParam(undefined)).toBeUndefined();
   });
 });

@@ -5,6 +5,7 @@ import {
   FIELD_SPECS,
   describeError,
   fieldErrorsFromDetails,
+  formErrorsFromApi,
   issueMessage,
   validateForm,
 } from './validation';
@@ -141,5 +142,34 @@ describe('describeError()', () => {
     expect(describeError(new TypeError('x is undefined'))).toBe(
       'Algo deu errado. Tente de novo em instantes.',
     );
+  });
+});
+
+describe('formErrorsFromApi()', () => {
+  it('VALIDATION_FAILED com issues dos campos vira erro por campo, sem alerta geral', () => {
+    const err = new ApiError(400, 'VALIDATION_FAILED', 'Dados inválidos.', [
+      { code: 'too_small', minimum: 8, path: ['password'], message: 'curta' },
+    ]);
+    expect(formErrorsFromApi(err, REGISTER_FIELDS)).toEqual({
+      fieldErrors: { password: 'A senha precisa de pelo menos 8 caracteres.' },
+      formError: null,
+    });
+  });
+
+  it('VALIDATION_FAILED sem campo conhecido vira alerta geral', () => {
+    const err = new ApiError(400, 'VALIDATION_FAILED', 'Dados inválidos.', [
+      { code: 'custom', path: [], message: 'x' },
+    ]);
+    expect(
+      formErrorsFromApi(err, REGISTER_FIELDS, { VALIDATION_FAILED: 'Confira os dados.' }),
+    ).toEqual({ fieldErrors: {}, formError: 'Confira os dados.' });
+  });
+
+  it('outros erros viram alerta geral com a mensagem própria do código', () => {
+    const err = new ApiError(429, 'RATE_LIMITED', 'Too many requests');
+    expect(formErrorsFromApi(err, LOGIN_FIELDS, { RATE_LIMITED: 'Espere um minuto.' })).toEqual({
+      fieldErrors: {},
+      formError: 'Espere um minuto.',
+    });
   });
 });

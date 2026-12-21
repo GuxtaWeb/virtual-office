@@ -147,3 +147,20 @@ export function describeError(
   if (err.status === 0) return err.message || UNKNOWN_ERROR;
   return overrides[err.code] ?? (err.message || UNKNOWN_ERROR);
 }
+
+/**
+ * Erro de um envio → o que o formulário mostra. `VALIDATION_FAILED` com issues
+ * dos campos vira erro por campo; o resto, um alerta geral.
+ */
+export function formErrorsFromApi<K extends string>(
+  err: unknown,
+  fields: Record<K, FieldSpec>,
+  overrides: Partial<Record<ErrorCode, string>> = {},
+): { fieldErrors: FieldErrors<K>; formError: string | null } {
+  if (err instanceof ApiError && err.code === 'VALIDATION_FAILED') {
+    const { fieldErrors, unmatched } = fieldErrorsFromDetails(err.details, fields);
+    const matched = Object.keys(fieldErrors).length > 0;
+    return { fieldErrors, formError: matched && !unmatched ? null : describeError(err, overrides) };
+  }
+  return { fieldErrors: {}, formError: describeError(err, overrides) };
+}
