@@ -31,9 +31,11 @@
 
 ## Pontos de integração (Coordenador, antes do disparo)
 
-**API**
-- `apps/api/src/app.module.ts` já importa `AuthModule`, `UsersModule`, `OfficesModule`, `RealtimeModule` e `ChatModule`. Cada um existe como `@Module({})` vazio no arquivo `<nome>.module.ts` da sua pasta. O dono preenche o próprio módulo e não mexe no `app.module.ts`.
-- `common/events/domain-events.ts`: `DomainEvents`, um barramento tipado em memória com `emit(event, payload)` e `on(event, handler): () => void`. Eventos:
+**API** (feito: commit f3054e5)
+- `AppModule.forRoot(env)` já importa `AuthModule`, `UsersModule`, `OfficesModule`, `RealtimeModule` e `ChatModule`. Cada um existe como `@Module({})` vazio no arquivo `<nome>.module.ts` da sua pasta. O dono preenche o próprio módulo e não mexe no `app.module.ts`.
+- `RealtimeModule` exporta `PresenceReader`, hoje apontando para o provisório `EmptyPresenceReader`. O Multiplayer troca pelo `PresenceService`, e o Chat importa o `RealtimeModule` para injetar.
+- Testes de integração usam `loadIntegrationEnv()` (`src/testing/integration-env.ts`): sempre `DATABASE_URL_TEST` e `REDIS_URL_TEST`. Cada agente recebe o próprio banco (`virtual_office_test_be`, `_mp`, `_ch`, já migrados) e o próprio índice do Redis.
+- `common/events/domain-events.ts`: `DomainEvents` (global no `CoreModule`), um barramento tipado em memória com `emit(event, payload): Promise<void>` (espera os assinantes; falha de um não afeta os outros) e `on(event, handler): () => void`. Eventos:
   - `user.profile-updated` `{ userId; displayName; avatar }`. O Backend publica; o Multiplayer atualiza a presença e emite `player:updated`.
   - `office.member-removed` `{ officeId; userId }` (Fase 4). O Multiplayer derruba o jogador.
   - `office.map-updated` `{ officeId; mapVersion }` (Fase 4). O Multiplayer recarrega o mapa e emite `office:map-updated`.
@@ -98,6 +100,7 @@
   - `RealtimeGateway` trata `office:join` (membro? lotado?), monta o snapshot, mantém um socket por usuário por escritório e emite `session:replaced`.
   - Também trata `office:leave` e `player:move` (valida, monta a grade com as zonas trancadas exceto a atual, faz `findPath` a partir de `nextAnchor`, usa `composeMove`, respeita `MAX_PATH_TILES` e `RATE_LIMITS.move`, e transmite `player:moved`).
   - No disconnect: `player:presence false`, tolerância de 30 s e depois `player:left`.
+  - **Sem piscar na troca de token:** o `AppIoAdapter` fecha o transporte quando o access token vence (a cada 15 min) e o cliente reconecta na hora. `player:presence false` só sai depois de 3 s sem reconectar. O cliente renova o token cerca de 1 min antes de vencer, para que a reconexão já use um token válido.
   - Assina `user.profile-updated` → `player:updated`.
   - **Tranca de sala** (movida da Fase 3 para cá, porque decide por onde se anda). `ZoneLockService` usa o Redis `zonelock:{officeId}` (zoneId → userId).
     - `zone:lock` só vale para zona `PRIVATE`, e só para quem está dentro dela agora (`NOT_IN_ZONE`; zona `OPEN` → `FORBIDDEN`).
