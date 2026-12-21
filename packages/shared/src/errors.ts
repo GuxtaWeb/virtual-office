@@ -33,3 +33,25 @@ export type Ack<T> =
 export function isErrorCode(value: unknown): value is ErrorCode {
   return typeof value === 'string' && (ERROR_CODES as readonly string[]).includes(value);
 }
+
+/**
+ * Status HTTP de cada código de erro. Fonte única: a API usa para responder e a
+ * web, para converter erros de ack do Socket.IO em `ApiError`.
+ */
+export const ERROR_HTTP_STATUS = {
+  VALIDATION_FAILED: 400,
+  INVALID_CREDENTIALS: 401,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  EMAIL_TAKEN: 409,
+  CONFLICT: 409,
+  INVITE_INVALID: 410,
+  ZONE_LOCKED: 423,
+  NOT_IN_ZONE: 409,
+  NOT_IN_OFFICE: 409,
+  PATH_NOT_FOUND: 422,
+  OFFICE_FULL: 409,
+  RATE_LIMITED: 429,
+  INTERNAL: 500,
+} as const satisfies Record<ErrorCode, number>;

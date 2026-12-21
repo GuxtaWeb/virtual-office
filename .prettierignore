@@ -8,3 +8,4 @@ test-results
 **/src/generated
 package-lock.json
 docs/superpowers
+**/next-env.d.ts

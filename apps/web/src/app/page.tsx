@@ -52,7 +52,7 @@ export default function HomePage() {
               Salas privadas para as reuniões e chat para o resto.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/offices/demo" className={buttonPrimary}>
+              <Link href="/demo" className={buttonPrimary}>
                 Ver o escritório demo
               </Link>
               <Link href="/register" className={buttonSecondary}>

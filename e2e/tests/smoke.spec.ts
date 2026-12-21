@@ -10,7 +10,7 @@ test.describe('@smoke', () => {
   test('o escritório demo monta o canvas do jogo sem erros', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto('/offices/demo');
+    await page.goto('/demo');
     await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
     expect(errors).toEqual([]);
   });

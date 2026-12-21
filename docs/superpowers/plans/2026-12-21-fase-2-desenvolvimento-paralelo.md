@@ -40,14 +40,16 @@
   - `office.member-removed` `{ officeId; userId }` (Fase 4). O Multiplayer derruba o jogador.
   - `office.map-updated` `{ officeId; mapVersion }` (Fase 4). O Multiplayer recarrega o mapa e emite `office:map-updated`.
 
-**Web**
+**Web** (feito: commit `feat(web): pontos de integração da fase 2`)
 - A página `apps/web/src/app/offices/[officeId]/page.tsx` (Frontend) compõe:
   ```tsx
-  <OfficeSessionProvider officeId={officeId}>  {/* features/realtime */}
-    <OfficeView />                              {/* features/office: canvas em tela cheia */}
-    <OfficeHud />                               {/* Frontend: barra superior, status, sair */}
-    <ChatPanel />                               {/* features/chat: painel lateral */}
-  </OfficeSessionProvider>
+  <RequireSession>                                {/* Frontend: sem sessão → /login?next= */}
+    <OfficeSessionProvider officeId={officeId}>  {/* features/realtime */}
+      <OfficeView />                              {/* features/office: canvas em tela cheia */}
+      <OfficeHud />                               {/* Frontend: barra superior, status, sair */}
+      <ChatPanel />                               {/* features/chat: painel lateral */}
+    </OfficeSessionProvider>
+  </RequireSession>
   ```
 - `features/realtime/index.ts` exporta `OfficeSessionProvider({ officeId, children })` e `useOfficeSession(): OfficeSession`:
   ```ts
@@ -70,6 +72,9 @@
 - `features/office/index.ts` exporta `OfficeView()`.
 - `features/chat/index.ts` exporta `ChatPanel()`.
 - O Coordenador cria stubs que já compilam com esses nomes e tipos. Cada dono substitui o seu.
+- Para testes de quem consome a sessão: `createFakeOfficeSession(overrides)` e `FakeOfficeSessionProvider` (`features/realtime/testing.tsx`). O Multiplayer mantém os dois funcionando.
+- A demonstração local, sem servidor e sem login, fica em `/demo` (`features/office/demo-office*`): é o alvo do @smoke e do link da página inicial, e continua funcionando na Fase 2.
+- `ERROR_HTTP_STATUS` (código → status HTTP) e `AckData<E>` (dados do ack de cada evento) estão no `@vo/shared`.
 - A rota `apps/web/src/app/avatar/page.tsx` pertence ao agente Avatares.
 
 ---

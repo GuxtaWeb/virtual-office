@@ -1,4 +1,10 @@
-import { isErrorCode, type ApiErrorBody, type AuthResponse, type ErrorCode } from '@vo/shared';
+import {
+  ERROR_HTTP_STATUS,
+  isErrorCode,
+  type ApiErrorBody,
+  type AuthResponse,
+  type ErrorCode,
+} from '@vo/shared';
 import { API_URL } from './env';
 
 /**
@@ -10,24 +16,8 @@ import { API_URL } from './env';
  *   cookie e trata a reapresentação de um token antigo como roubo (revoga tudo).
  */
 
-/** Status HTTP de cada código de erro (espelho do mapa da API, Task 5 do plano). */
-export const HTTP_STATUS_BY_CODE: Record<ErrorCode, number> = {
-  VALIDATION_FAILED: 400,
-  INVALID_CREDENTIALS: 401,
-  UNAUTHORIZED: 401,
-  FORBIDDEN: 403,
-  NOT_FOUND: 404,
-  EMAIL_TAKEN: 409,
-  CONFLICT: 409,
-  INVITE_INVALID: 410,
-  ZONE_LOCKED: 423,
-  NOT_IN_ZONE: 409,
-  NOT_IN_OFFICE: 409,
-  PATH_NOT_FOUND: 422,
-  OFFICE_FULL: 409,
-  RATE_LIMITED: 429,
-  INTERNAL: 500,
-};
+/** Status HTTP de cada código de erro (fonte única em `@vo/shared`). */
+export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = ERROR_HTTP_STATUS;
 
 export class ApiError extends Error {
   override readonly name = 'ApiError';

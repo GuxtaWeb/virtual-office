@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { clientEventSchemas } from './events.js';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import { clientEventSchemas, type AckData } from './events.js';
+import type { MoveState } from './movement.js';
 
 const validExamples: Record<keyof typeof clientEventSchemas, unknown> = {
   'office:join': { officeId: 'off_1' },
@@ -32,5 +33,13 @@ describe('clientEventSchemas', () => {
     expect(clientEventSchemas['player:move'].safeParse({ to: { x: -1, y: 0 } }).success).toBe(
       false,
     );
+  });
+});
+
+describe('AckData', () => {
+  it('extrai o tipo dos dados do ack de cada evento', () => {
+    expectTypeOf<AckData<'player:move'>>().toEqualTypeOf<{ move: MoveState }>();
+    expectTypeOf<AckData<'office:leave'>>().toEqualTypeOf<null>();
+    expectTypeOf<AckData<'zone:lock'>>().toEqualTypeOf<{ zoneId: string; locked: boolean }>();
   });
 });

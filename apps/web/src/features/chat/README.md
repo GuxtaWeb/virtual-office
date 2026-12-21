@@ -8,6 +8,7 @@ O que fica aqui:
   (pessoas presentes → conversa), contador de não lidas e Enter para enviar.
 - Histórico via REST (`GET /offices/:id/messages`, com `api()` de `src/lib/api.ts`) e mensagens ao vivo por
   `useOfficeSession().on('chat:message')`; envio por `chat:send`.
-- Balão sobre o avatar com `OfficeGame.showSpeech` (canais `OFFICE` e `ZONE`).
+- O balão sobre o avatar não é daqui: o `OfficeView` (Multiplayer) mostra com `showSpeech` (canais `OFFICE` e
+  `ZONE`).
 
 Regra: texto do usuário é sempre texto. Nada de `dangerouslySetInnerHTML`.

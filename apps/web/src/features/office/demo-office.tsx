@@ -16,7 +16,7 @@ import { nearestWalkable, patrolStep, planMoveTo } from './local-move';
 import { useOfficeGame } from './use-office-game';
 
 /**
- * Demonstração local da Fase 1 (`/offices/demo`): o mapa padrão, você e uma
+ * Demonstração local (`/demo`): o mapa padrão, você e uma
  * pessoa de exemplo fazendo ronda. Tudo roda no navegador, sem servidor.
  * Sai quando o `OfficeView` da Fase 2 entrar.
  */

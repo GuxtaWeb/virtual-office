@@ -1,6 +1,6 @@
 # features/office
 
-**Dono:** Multiplayer (F2-MP-03, Fase 2). **Hoje:** demonstração local da Fase 1 (Frontend).
+**Dono:** Multiplayer (F2-MP-03, Fase 2). **Hoje:** stub do `OfficeView` (Coordenador) e a demonstração local de `/demo`.
 
 O que fica aqui:
 
@@ -9,7 +9,9 @@ O que fica aqui:
   `move` e mostra o balão das mensagens de chat (`showSpeech`).
 - `use-office-game.ts`: hook que sobe e destrói o jogo com segurança no StrictMode. Reaproveite no `OfficeView`.
 - `local-move.ts`, `demo-office.tsx` e `demo-office-loader.tsx`: a demonstração sem servidor de
-  `/offices/demo` (dois avatares, rota local com `findPath` + `composeMove`). Saem quando o `OfficeView` entrar.
+  `/demo` (dois avatares, rota local com `findPath` + `composeMove`). Ficam: `/demo` é o alvo dos testes @smoke e do
+  link "Ver demonstração" da página inicial. Pode reaproveitar peças do `OfficeView`, mas `/demo` continua
+  mostrando o canvas sem servidor e sem login.
 
 Regras:
 

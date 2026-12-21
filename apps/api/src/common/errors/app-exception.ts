@@ -1,25 +1,9 @@
 import { HttpException } from '@nestjs/common';
-import type { ApiErrorBody, ErrorCode } from '@vo/shared';
+import { ERROR_HTTP_STATUS, type ApiErrorBody, type ErrorCode } from '@vo/shared';
 import { z } from 'zod';
 
-/** Status HTTP padrão de cada código de erro do contrato. */
-export const ERROR_STATUS = {
-  VALIDATION_FAILED: 400,
-  INVALID_CREDENTIALS: 401,
-  UNAUTHORIZED: 401,
-  FORBIDDEN: 403,
-  NOT_FOUND: 404,
-  EMAIL_TAKEN: 409,
-  CONFLICT: 409,
-  INVITE_INVALID: 410,
-  ZONE_LOCKED: 423,
-  NOT_IN_ZONE: 409,
-  NOT_IN_OFFICE: 409,
-  PATH_NOT_FOUND: 422,
-  OFFICE_FULL: 409,
-  RATE_LIMITED: 429,
-  INTERNAL: 500,
-} as const satisfies Record<ErrorCode, number>;
+/** Status HTTP de cada código (fonte única em `@vo/shared`). */
+export const ERROR_STATUS = ERROR_HTTP_STATUS;
 
 /** Mensagem padrão (pt-BR) de cada código, usada quando quem lança não informa outra. */
 export const ERROR_MESSAGES = {

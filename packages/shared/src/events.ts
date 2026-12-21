@@ -32,7 +32,8 @@ export interface OfficeSnapshot {
   serverTime: number;
 }
 
-type AckFn<T> = (response: Ack<T>) => void;
+/** Callback de ack de um evento Socket.IO. */
+export type AckFn<T> = (response: Ack<T>) => void;
 type Empty = Record<string, never>;
 
 export interface OfficeJoinInput {
@@ -100,3 +101,7 @@ export const clientEventSchemas = {
   'zone:lock': z.object({ zoneId: zoneIdSchema, locked: z.boolean() }),
   'media:state': mediaStateSchema,
 } satisfies Record<keyof ClientToServerEvents, z.ZodType>;
+
+/** Tipo dos dados do ack (`T` de `Ack<T>`) de um evento cliente → servidor. */
+export type AckData<E extends keyof ClientToServerEvents> =
+  Parameters<ClientToServerEvents[E]>[1] extends AckFn<infer T> ? T : never;

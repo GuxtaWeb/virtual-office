@@ -34,7 +34,7 @@ export function PlaceholderForm({
         {submitted ? (
           <>
             As contas chegam na próxima fase. Por enquanto, explore o{' '}
-            <Link href="/offices/demo" className={textLink}>
+            <Link href="/demo" className={textLink}>
               escritório de demonstração
             </Link>
             .
