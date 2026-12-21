@@ -85,6 +85,24 @@ export function rgbAt(p: Pixels, x: number, y: number): Rgb {
   return [p.data[i]!, p.data[i + 1]!, p.data[i + 2]!];
 }
 
+/** Copia `src` para `dst` com o canto em (x, y), byte a byte (sem misturar). */
+export function copyPixels(dst: Pixels, src: Pixels, x: number, y: number): void {
+  for (let row = 0; row < src.height; row++) {
+    const dy = y + row;
+    if (dy < 0 || dy >= dst.height) continue;
+    for (let col = 0; col < src.width; col++) {
+      const dx = x + col;
+      if (dx < 0 || dx >= dst.width) continue;
+      const si = (row * src.width + col) * 4;
+      const di = (dy * dst.width + dx) * 4;
+      dst.data[di] = src.data[si]!;
+      dst.data[di + 1] = src.data[si + 1]!;
+      dst.data[di + 2] = src.data[si + 2]!;
+      dst.data[di + 3] = src.data[si + 3]!;
+    }
+  }
+}
+
 /** Cópia de um retângulo do buffer (o que cair fora fica transparente). */
 export function cropPixels(p: Pixels, x: number, y: number, width: number, height: number): Pixels {
   const out = createPixels(width, height);

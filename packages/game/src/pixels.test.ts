@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alphaAt,
   blendPixel,
+  copyPixels,
   createPixels,
   cropPixels,
   hash2,
@@ -56,6 +57,20 @@ describe('buffer de pixels', () => {
     blendPixel(p, 1, 0, [10, 20, 30], 90);
     expect(rgbAt(p, 1, 0)).toEqual([10, 20, 30]);
     expect(alphaAt(p, 1, 0)).toBe(90);
+  });
+
+  it('copyPixels copia os bytes (sem misturar) e corta o que sai do destino', () => {
+    const src = createPixels(2, 2);
+    blendPixel(src, 0, 0, [1, 2, 3], 40);
+    blendPixel(src, 1, 1, [4, 5, 6]);
+    const dst = createPixels(3, 3);
+    blendPixel(dst, 1, 1, [9, 9, 9]);
+    copyPixels(dst, src, 1, 1);
+    expect(rgbAt(dst, 1, 1)).toEqual([1, 2, 3]);
+    expect(alphaAt(dst, 1, 1)).toBe(40);
+    expect(rgbAt(dst, 2, 2)).toEqual([4, 5, 6]);
+    copyPixels(dst, src, 2, 2);
+    expect(alphaAt(dst, 2, 2)).toBe(40);
   });
 
   it('cropPixels recorta um retângulo', () => {
