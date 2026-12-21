@@ -1,0 +1,14 @@
+{
+  "name": "@vo/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@vo/shared": "*",
+    "socket.io-client": "^4.8.4"
+  }
+}
