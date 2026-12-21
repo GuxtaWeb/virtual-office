@@ -396,10 +396,10 @@ Um `MEMBER` pedindo o histórico de uma zona onde não está:
 
 ## 4. Pontos em aberto
 
-Decisões que o plano não fecha. O Coordenador resolve e atualiza este arquivo.
+Decisões que o plano não fecha. O Coordenador resolve e atualiza este arquivo; os pontos resolvidos ficam marcados, com a numeração mantida (o código cita os itens pelo número).
 
-1. **`room.type: 'zone'` com zona `OPEN`.** Zonas `OPEN` não têm sala LiveKit própria (PROJECT §7.7). O erro para esse caso não está definido.
-2. **Nome alterado em `PATCH /me`.** O plano da Fase 2 só publica `user.profile-updated` em `PUT /me/avatar`. Quem está no escritório só vê o nome novo no próximo snapshot.
-3. **`ZONE_LOCKED` sem uso.** Continua em `ERROR_CODES`, mas nenhuma rota ou evento o devolve desde que a tranca passou para o movimento.
-4. **Cookie `Secure` em produção.** Em HTTPS o `vo_refresh` também deve ser `Secure`. Fica para a Fase 6.
-5. **Rotas sem módulo dono na API:** `PUT /offices/:id/map` (a F4-ME-01 é do Editor de mapas, que não tem módulo na API) e as rotas de convite (o módulo `invites` é do Backend, mas a F4-AD-01 é da Administração). Ver `docs/ARCHITECTURE.md` §8.
+1. **`room.type: 'zone'` com zona `OPEN`.** Zonas `OPEN` não têm sala LiveKit própria (PROJECT §7.7). O erro para esse caso não está definido. Fica para o plano da Fase 3.
+2. **Nome alterado em `PATCH /me` (resolvido).** Quando o `displayName` muda, a API publica `user.profile-updated`, como no `PUT /me/avatar`, e o Multiplayer emite `player:updated`. Nome igual ao atual não grava nem publica.
+3. **`ZONE_LOCKED` (resolvido).** O `player:move` devolve esse código quando o destino fica dentro de uma sala trancada (docs/EVENTS.md).
+4. **Cookie `Secure` em produção.** Em HTTPS o `vo_refresh` também deve ser `Secure`. Fica para a Fase 6. Na mesma fase: atrás de um proxy reverso, a API precisa de `trust proxy`; sem ele, o `req.ip` é o do proxy e o limite de login (por IP + e-mail) passa a valer só por e-mail.
+5. **Rotas da Fase 4 (resolvido).** `PUT /offices/:id/map` fica no módulo `maps`, do Editor de mapas; as rotas de convite, no módulo `invites`, da Administração (`docs/ARCHITECTURE.md` §8).
