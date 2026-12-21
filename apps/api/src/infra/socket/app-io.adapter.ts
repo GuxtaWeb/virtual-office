@@ -20,6 +20,18 @@ export interface AppIoAdapterOptions {
    * API chegue aos sockets conectados nas outras. Padrão `true`; `false` em testes sem Redis.
    */
   redisAdapter?: boolean;
+  /**
+   * Prefixo dos canais pub/sub do adapter. Padrão: `socketIoRedisKey(REDIS_URL)`. O pub/sub do Redis
+   * ignora o índice do banco: sem um prefixo por índice, instâncias de worktrees diferentes (cada
+   * uma no seu índice) trocariam eventos e desconexões entre si.
+   */
+  redisKey?: string;
+}
+
+/** Prefixo dos canais do Redis adapter: `socket.io:db<índice do REDIS_URL>` (padrão 0). */
+export function socketIoRedisKey(redisUrl: string): string {
+  const db = Number.parseInt(new URL(redisUrl).pathname.slice(1) || '0', 10);
+  return `socket.io:db${Number.isNaN(db) ? 0 : db}`;
 }
 
 /** Maior atraso aceito por `setTimeout` (~24,8 dias). */
@@ -58,6 +70,7 @@ export class AppIoAdapter extends IoAdapter {
       this.redisAdapter = createAdapter(
         redis.duplicate('socket.io pub'),
         redis.duplicate('socket.io sub'),
+        { key: options.redisKey ?? socketIoRedisKey(this.env.REDIS_URL) },
       );
     } else {
       this.redisAdapter = null;

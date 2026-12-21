@@ -15,7 +15,7 @@ import { TokenService, type AuthUser } from '../../common/auth/token.service.js'
 import { RealtimeEmitter } from '../../common/realtime/realtime-emitter.service.js';
 import { ConfigModule } from '../../config/config.module.js';
 import { testEnv } from '../../testing/test-env.js';
-import { AppIoAdapter } from './app-io.adapter.js';
+import { AppIoAdapter, socketIoRedisKey } from './app-io.adapter.js';
 
 /** Gateways vazios: só existem para o Nest criar o servidor Socket.IO. */
 @WebSocketGateway()
@@ -162,4 +162,19 @@ describe('AppIoAdapter (servidor real, Redis adapter desligado)', () => {
     // "transport close" (e não "io server disconnect") faz o socket.io-client reconectar sozinho.
     expect(reason).toBe('transport close');
   }, 8_000);
+});
+
+describe('socketIoRedisKey', () => {
+  it('usa o índice do banco do REDIS_URL no prefixo dos canais do adapter', () => {
+    expect(socketIoRedisKey('redis://localhost:6379')).toBe('socket.io:db0');
+    expect(socketIoRedisKey('redis://localhost:6379/')).toBe('socket.io:db0');
+    expect(socketIoRedisKey('redis://localhost:6379/3')).toBe('socket.io:db3');
+    expect(socketIoRedisKey('rediss://usuario:senha@redis.interno:6380/12')).toBe('socket.io:db12');
+  });
+
+  it('índices diferentes dão prefixos diferentes (o pub/sub do Redis ignora o índice)', () => {
+    expect(socketIoRedisKey('redis://localhost:6379/4')).not.toBe(
+      socketIoRedisKey('redis://localhost:6379/5'),
+    );
+  });
 });

@@ -10,7 +10,7 @@ import { RealtimeEmitter } from '../../common/realtime/realtime-emitter.service.
 import { ConfigModule } from '../../config/config.module.js';
 import { loadIntegrationEnv } from '../../testing/integration-env.js';
 import { RedisModule } from '../redis/redis.module.js';
-import { AppIoAdapter } from './app-io.adapter.js';
+import { AppIoAdapter, type AppIoAdapterOptions } from './app-io.adapter.js';
 
 // Redis real (REDIS_URL_TEST ou REDIS_URL; veja .env.example).
 const env = loadIntegrationEnv();
@@ -26,13 +26,13 @@ interface ApiNode {
 }
 
 /** Uma instância da API só com o necessário para o Socket.IO, com o Redis adapter ligado. */
-async function startNode(): Promise<ApiNode> {
+async function startNode(options: AppIoAdapterOptions = {}): Promise<ApiNode> {
   const moduleRef = await Test.createTestingModule({
     imports: [ConfigModule.forRoot(env), RedisModule, AuthCoreModule],
     providers: [RealtimeEmitter, ProbeGateway],
   }).compile();
   const app = moduleRef.createNestApplication({ logger: ['error', 'warn'] });
-  app.useWebSocketAdapter(new AppIoAdapter(app));
+  app.useWebSocketAdapter(new AppIoAdapter(app, options));
   await app.listen(0, '127.0.0.1');
   return {
     app,
@@ -40,6 +40,20 @@ async function startNode(): Promise<ApiNode> {
     tokens: app.get(TokenService),
     emitter: app.get(RealtimeEmitter),
   };
+}
+
+async function connect(node: ApiNode, user: AuthUser): Promise<ClientSocket> {
+  const client = io(node.url, {
+    auth: { token: node.tokens.signAccessToken(user) },
+    transports: ['websocket'],
+    reconnection: false,
+    forceNew: true,
+  });
+  await new Promise<void>((resolve, reject) => {
+    client.once('connect', resolve);
+    client.once('connect_error', reject);
+  });
+  return client;
 }
 
 async function eventually<T>(
@@ -55,7 +69,12 @@ async function eventually<T>(
   }
 }
 
-describe('AppIoAdapter com @socket.io/redis-adapter (Redis real, duas instâncias)', () => {
+/** Id único: o Redis é compartilhado com as outras worktrees. */
+function uniqueUser(): AuthUser {
+  return { userId: `int_${randomUUID()}`, email: 'int@demo.local' };
+}
+
+describe('AppIoAdapter com @socket.io/redis-adapter (Redis real, várias instâncias)', () => {
   const nodes: ApiNode[] = [];
   const clients: ClientSocket[] = [];
 
@@ -68,20 +87,9 @@ describe('AppIoAdapter com @socket.io/redis-adapter (Redis real, duas instância
     const a = await startNode();
     const b = await startNode();
     nodes.push(a, b);
-    // Id único: o Redis é compartilhado com as outras worktrees.
-    const user: AuthUser = { userId: `int_${randomUUID()}`, email: 'int@demo.local' };
-
-    const client = io(a.url, {
-      auth: { token: a.tokens.signAccessToken(user) },
-      transports: ['websocket'],
-      reconnection: false,
-      forceNew: true,
-    });
+    const user = uniqueUser();
+    const client = await connect(a, user);
     clients.push(client);
-    await new Promise<void>((resolve, reject) => {
-      client.once('connect', resolve);
-      client.once('connect_error', reject);
-    });
 
     const remote = await eventually(
       () => b.emitter.toUser(user.userId).fetchSockets(),
@@ -101,5 +109,23 @@ describe('AppIoAdapter com @socket.io/redis-adapter (Redis real, duas instância
     } finally {
       clearInterval(retry);
     }
+  });
+
+  it('instâncias com prefixos diferentes (outro índice do Redis, outra worktree) não se enxergam', async () => {
+    const a = await startNode();
+    const peer = await startNode();
+    const isolated = await startNode({ redisKey: `socket.io:int-${randomUUID()}` });
+    nodes.push(a, peer, isolated);
+    const user = uniqueUser();
+    clients.push(await connect(a, user));
+
+    // Mesmo prefixo: a outra instância enxerga o socket (prova que a propagação já aconteceu).
+    const seen = await eventually(
+      () => peer.emitter.toUser(user.userId).fetchSockets(),
+      (sockets) => sockets.length === 1,
+    );
+    expect(seen).toHaveLength(1);
+    // Prefixo diferente: nada atravessa.
+    expect(await isolated.emitter.toUser(user.userId).fetchSockets()).toHaveLength(0);
   });
 });
