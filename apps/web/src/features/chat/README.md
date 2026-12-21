@@ -1,0 +1,13 @@
+# features/chat
+
+**Dono:** Chat (F2-CH-02, Fase 2).
+
+O que fica aqui:
+
+- `ChatPanel`: painel lateral com as abas Geral, Sala (zona atual; desabilitada fora de zona) e Privado
+  (pessoas presentes → conversa), contador de não lidas e Enter para enviar.
+- Histórico via REST (`GET /offices/:id/messages`, com `api()` de `src/lib/api.ts`) e mensagens ao vivo por
+  `useOfficeSession().on('chat:message')`; envio por `chat:send`.
+- Balão sobre o avatar com `OfficeGame.showSpeech` (canais `OFFICE` e `ZONE`).
+
+Regra: texto do usuário é sempre texto. Nada de `dangerouslySetInnerHTML`.

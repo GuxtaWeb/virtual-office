@@ -1,0 +1,55 @@
+@import 'tailwindcss';
+
+/*
+ * Identidade visual própria do Virtual Office.
+ * ink = fundos e texto · lagoon = ação principal · ember = destaque quente.
+ * Fontes do sistema: o build não depende de rede.
+ */
+@theme {
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --color-ink-950: #0b0e1a;
+  --color-ink-900: #12162a;
+  --color-ink-800: #1b2140;
+  --color-ink-700: #283056;
+  --color-ink-600: #3a4370;
+  --color-ink-500: #5a6396;
+  --color-ink-400: #7d86b3;
+  --color-ink-300: #a9b0d4;
+  --color-ink-200: #cfd3ea;
+  --color-ink-100: #e6e8f5;
+  --color-ink-50: #f3f4fa;
+
+  --color-lagoon-300: #7ee8d8;
+  --color-lagoon-400: #44d6c2;
+  --color-lagoon-500: #1fb9a6;
+  --color-lagoon-600: #158f81;
+  --color-lagoon-700: #116f65;
+
+  --color-ember-300: #ffc7a1;
+  --color-ember-400: #ffa36d;
+  --color-ember-500: #ff7f45;
+  --color-ember-600: #e8632b;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--color-ink-950);
+  color: var(--color-ink-50);
+}
+
+::selection {
+  background-color: var(--color-lagoon-500);
+  color: var(--color-ink-950);
+}
+
+/* Canvas do jogo: pixel art sem suavização. */
+canvas {
+  image-rendering: pixelated;
+}
