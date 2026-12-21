@@ -182,6 +182,8 @@
 
 ## Ordem e integração
 1. Coordenador: pontos de integração (acima), commit em `main` e criação das worktrees a partir dele.
-2. Disparo paralelo: BE, MP, GE, AV, FE, CH.
-3. Integração em `main` nesta ordem: GE → AV → BE → MP → CH → FE. A cada merge: `npm run build`, `npm test`, `npm run typecheck`, `npm run lint` e o E2E @smoke.
+2. Disparo paralelo em duas ondas, por causa do disco (9 GB livres; cada worktree com `node_modules` ocupa cerca de 1,2 GB):
+   - onda 1: MP, GE, BE e FE (MP, o caminho crítico, começa já; BE e FE reaproveitam as worktrees da Fase 1);
+   - onda 2: AV e CH, que assumem a pasta (e o `node_modules`) das primeiras worktrees integradas (`git worktree move` + branch nova), sem instalar de novo.
+3. Integração em `main` na ordem em que as branches ficarem prontas, de preferência GE → AV → BE → MP → CH → FE. A cada merge: `npm run build`, `npm test`, `npm run typecheck`, `npm run lint` e o E2E @smoke.
 4. QA (precisa de Docker): E2E completo. Correções voltam ao dono.
