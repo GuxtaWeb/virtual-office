@@ -78,7 +78,8 @@ export function currentTile(m: MoveState, now: number): TilePos {
  */
 export function nextAnchor(m: MoveState, now: number): { tile: TilePos; at: number } {
   const elapsed = now - m.startedAt;
-  if (m.path.length === 0 || elapsed >= moveDurationMs(m)) return { tile: copy(finalTile(m)), at: now };
+  if (m.path.length === 0 || elapsed >= moveDurationMs(m))
+    return { tile: copy(finalTile(m)), at: now };
   if (elapsed <= 0) return { tile: copy(m.from), at: now };
   const segment = Math.floor(elapsed / MS_PER_TILE);
   if (elapsed === segment * MS_PER_TILE) return { tile: copy(nodeAt(m, segment)), at: now };
@@ -91,7 +92,11 @@ export function nextAnchor(m: MoveState, now: number): { tile: TilePos; at: numb
  * percorrendo é mantido, então a posição em `now` não muda (sem voltar nem
  * teleportar).
  */
-export function composeMove(m: MoveState, now: number, pathFromAnchor: readonly TilePos[]): MoveState {
+export function composeMove(
+  m: MoveState,
+  now: number,
+  pathFromAnchor: readonly TilePos[],
+): MoveState {
   const elapsed = now - m.startedAt;
   let from: TilePos;
   let prefix: TilePos[] = [];

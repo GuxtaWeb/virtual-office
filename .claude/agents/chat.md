@@ -35,7 +35,7 @@ Você é o agente Chat. Cuida das mensagens do escritório inteiro (`OFFICE`), d
 | ID       | Tarefa                                                                                                          |
 | -------- | --------------------------------------------------------------------------------------------------------------- |
 | F2-CH-01 | `ChatService` + gateway `chat:send` (OFFICE, ZONE e DM; persistência; rate limit) e `GET /offices/:id/messages` |
-| F2-CH-02 | Painel de chat (abas Geral, Sala e Privado; histórico; envio) e balão sobre o avatar                            |
+| F2-CH-02 | Painel de chat (abas Geral, Sala e Privado; histórico; envio). O balão é do `OfficeView` (F2-MP-03)             |
 
 ## O que não pode faltar (plano da Fase 2)
 
@@ -47,7 +47,7 @@ Você é o agente Chat. Cuida das mensagens do escritório inteiro (`OFFICE`), d
 - `GET /offices/:id/messages` como no `docs/API.md`: 50 por página, paginação por `before`.
 - `ChatPanel` com as abas Geral, Sala (com o nome da zona atual; desabilitada fora de zona) e Privado (pessoas presentes → conversa). Histórico por REST ao abrir uma conversa, mensagens ao vivo por `useOfficeSession().on('chat:message')`, contador de não lidas e Enter para enviar.
 - Texto sempre como texto, nunca interpretado como HTML, no painel e no balão (Review Focus 4 do plano da Fase 2).
-- Pelo plano da Fase 2, quem mostra o balão no `chat:message` é o `OfficeView` (Multiplayer), com `showSpeech` do Motor virtual. Confirme com o Coordenador antes de duplicar.
+- Decidido pelo Coordenador: quem mostra o balão no `chat:message` é o `OfficeView` (Multiplayer), com `showSpeech` do Motor virtual. Não duplique o balão no chat.
 
 ## Regras
 

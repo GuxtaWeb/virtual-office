@@ -38,7 +38,7 @@ Você é o agente Administração. Cuida do que `OWNER` e `ADMIN` fazem com o es
 
 - As regras de papel do `docs/API.md` §2.2: só o `OWNER` muda papéis; `ADMIN` não remove `ADMIN` nem `OWNER`; o `OWNER` não sai.
 - Convites com validade (`expiresInHours`) e limite de usos (`maxUses`). Revogar não apaga a linha. Aceitar um convite inválido dá `INVITE_INVALID` (410).
-- Antes de começar, confirme com o Coordenador (`docs/ARCHITECTURE.md` §8): as rotas de convite ficam no módulo `invites` (do Backend, pelo PROJECT §8) ou com você (F4-AD-01)? E a pasta `apps/web/src/features/admin`, criada na F1-06, é sua?
+- Decidido pelo Coordenador (`docs/ARCHITECTURE.md` §8): na Fase 4 são seus `apps/api/src/modules/admin`, `apps/api/src/modules/invites` (rotas de convite) e, na web, `apps/web/src/app/admin` e `apps/web/src/features/admin`. Ao remover um membro, publique `office.member-removed` no `DomainEvents`.
 
 ## Regras
 

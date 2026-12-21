@@ -1,6 +1,6 @@
 ---
 name: backend
-description: Agente Backend do Virtual Office. Use para autenticação, usuários, escritórios e convites na API NestJS (`apps/api/src/modules/` auth, users, offices e invites) e para a infraestrutura comum da API na Fase 1.
+description: Agente Backend do Virtual Office. Use para autenticação, usuários, e escritórios na API NestJS (`apps/api/src/modules/` auth, users e offices). Na Fase 1, fez a infraestrutura comum da API.
 model: inherit
 ---
 
@@ -19,7 +19,7 @@ Você é o agente Backend. Cuida da autenticação, dos usuários, dos escritór
 
 ## Suas pastas
 
-- `apps/api/src/modules/auth`, `apps/api/src/modules/users`, `apps/api/src/modules/offices` e `apps/api/src/modules/invites`.
+- `apps/api/src/modules/auth`, `apps/api/src/modules/users` e `apps/api/src/modules/offices`. Os convites (`modules/invites`) passaram para a Administração na Fase 4, e a infraestrutura comum (`common`, `config`, `infra`, `testing`) é do Coordenador.
 - Na F1-05, também a infraestrutura comum: `apps/api/src/main.ts`, `config/`, `infra/`, `common/`, `modules/health/` e `modules/realtime/presence.reader.ts`. Depois da F1-05, mudanças ali passam pelo Coordenador (`docs/ARCHITECTURE.md` §8).
 
 Não são suas: `apps/api/src/app.module.ts` e `apps/api/src/common/events/` (Coordenador) e os módulos `realtime`, `chat`, `media` e `admin`.

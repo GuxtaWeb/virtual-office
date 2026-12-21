@@ -60,24 +60,24 @@ docs/             PROJECT, ARCHITECTURE, API, EVENTS, TASKS; planos em docs/supe
 
 Tabela do PROJECT §8, com as pastas detalhadas pelo plano da Fase 2. Pasta sem dono claro: pergunte ao Coordenador (`docs/ARCHITECTURE.md` §8).
 
-| Agente (arquivo)                  | Pastas                                                                                                                                       |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Coordenador (`architect.md`)      | `packages/shared`, `docs/API.md`, `docs/EVENTS.md`, pontos de integração, integração na `main`                                               |
-| Frontend (`frontend.md`)          | `apps/web` fora das pastas de outros agentes: `apps/web/src/app` (menos `avatar/` e `admin/`), `apps/web/src/components`, `apps/web/src/lib` |
-| Motor virtual (`game-engine.md`)  | `packages/game`                                                                                                                              |
-| Avatares (`avatars.md`)           | `packages/avatar`, `apps/web/src/features/avatar-editor`, `apps/web/src/app/avatar`                                                          |
-| Backend (`backend.md`)            | `apps/api/src/modules/{auth,users,offices,invites}`                                                                                          |
-| Multiplayer (`multiplayer.md`)    | `apps/api/src/modules/realtime`, `apps/web/src/features/realtime`, `apps/web/src/features/office`                                            |
-| Voz (`voice.md`)                  | `apps/api/src/modules/media`, `apps/web/src/features/voice`                                                                                  |
-| Vídeo (`video.md`)                | `apps/web/src/features/video`                                                                                                                |
-| Chat (`chat.md`)                  | `apps/api/src/modules/chat`, `apps/web/src/features/chat`                                                                                    |
-| Editor de mapas (`map-editor.md`) | `apps/web/src/features/map-editor`, modo de edição em `packages/game`                                                                        |
-| Administração (`admin.md`)        | `apps/web/src/app/admin`, `apps/api/src/modules/admin`                                                                                       |
-| Banco de dados (`database.md`)    | `packages/db`                                                                                                                                |
-| QA (`qa.md`)                      | `e2e/`, configs de teste                                                                                                                     |
-| DevOps (`devops.md`)              | `docker-compose.yml`, `infra/`, CI                                                                                                           |
-| Documentação (`docs.md`)          | `docs/` (exceto contratos), `README.md`                                                                                                      |
-| Mobile (`mobile.md`)              | reservado, inativo no MVP                                                                                                                    |
+| Agente (arquivo)                  | Pastas                                                                                                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Coordenador (`architect.md`)      | `packages/shared`, `docs/API.md`, `docs/EVENTS.md`, pontos de integração, integração na `main`, infraestrutura comum da API (`apps/api/src/{common,config,infra,testing}`, `app.module.ts`, `main.ts`) |
+| Frontend (`frontend.md`)          | `apps/web` fora das pastas de outros agentes: `apps/web/src/app` (menos `avatar/` e `admin/`), `apps/web/src/components`, `apps/web/src/lib`                                                           |
+| Motor virtual (`game-engine.md`)  | `packages/game`                                                                                                                                                                                        |
+| Avatares (`avatars.md`)           | `packages/avatar`, `apps/web/src/features/avatar-editor`, `apps/web/src/app/avatar`                                                                                                                    |
+| Backend (`backend.md`)            | `apps/api/src/modules/{auth,users,offices}`                                                                                                                                                            |
+| Multiplayer (`multiplayer.md`)    | `apps/api/src/modules/realtime`, `apps/web/src/features/realtime`, `apps/web/src/features/office`                                                                                                      |
+| Voz (`voice.md`)                  | `apps/api/src/modules/media`, `apps/web/src/features/voice`                                                                                                                                            |
+| Vídeo (`video.md`)                | `apps/web/src/features/video`                                                                                                                                                                          |
+| Chat (`chat.md`)                  | `apps/api/src/modules/chat`, `apps/web/src/features/chat`                                                                                                                                              |
+| Editor de mapas (`map-editor.md`) | `apps/web/src/features/map-editor`, `apps/api/src/modules/maps` (Fase 4), modo de edição em `packages/game`                                                                                            |
+| Administração (`admin.md`)        | `apps/web/src/app/admin`, `apps/web/src/features/admin`, `apps/api/src/modules/{admin,invites}` (Fase 4)                                                                                               |
+| Banco de dados (`database.md`)    | `packages/db`                                                                                                                                                                                          |
+| QA (`qa.md`)                      | `e2e/`, configs de teste                                                                                                                                                                               |
+| DevOps (`devops.md`)              | `docker-compose.yml`, `infra/`, CI                                                                                                                                                                     |
+| Documentação (`docs.md`)          | `docs/` (exceto contratos), `README.md`                                                                                                                                                                |
+| Mobile (`mobile.md`)              | reservado, inativo no MVP                                                                                                                                                                              |
 
 Na Fase 2, só o Coordenador altera `packages/shared`, `packages/db`, o `package.json` da raiz e o `package-lock.json`.
 
@@ -101,7 +101,7 @@ Na Fase 2, só o Coordenador altera `packages/shared`, `packages/db`, o `package
 ## Ambiente
 
 - Windows 11. O shell padrão é o PowerShell 5.1, que não tem `&&`: use `;` ou `if ($?) { ... }`. Git Bash também está disponível.
-- Node 26 (`.nvmrc`). O `engines` pede `>=24`, mas o `crypto.argon2` usado pelo `@vo/shared/server` só existe a partir do Node 24.7.
+- Node 26 (`.nvmrc`). O `engines` pede `>=24.7`, a primeira versão com o `crypto.argon2` usado pelo `@vo/shared/server`.
 - `.env` na raiz: copie de `.env.example` (`Copy-Item .env.example .env`).
 - Docker Desktop funciona: `npm run services:up` sobe os três serviços com healthcheck.
 - LiveKit: 7880 (HTTP e WebSocket), 7881 (TCP) e 7882 (UDP, mux). Não use faixas UDP a partir de 50000: o Windows reserva 50000–50059.

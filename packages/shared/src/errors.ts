@@ -28,8 +28,7 @@ export interface ApiErrorBody {
 
 /** Resposta de todo evento Socket.IO com acknowledgement. */
 export type Ack<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: { code: ErrorCode; message: string } };
+  { ok: true; data: T } | { ok: false; error: { code: ErrorCode; message: string } };
 
 export function isErrorCode(value: unknown): value is ErrorCode {
   return typeof value === 'string' && (ERROR_CODES as readonly string[]).includes(value);

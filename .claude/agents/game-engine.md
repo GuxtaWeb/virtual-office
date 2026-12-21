@@ -37,7 +37,7 @@ Você é o agente Motor virtual. Cuida de `@vo/game`, o motor Phaser que desenha
 - Renderer real no lugar do stub, mantendo a interface `OfficeGame`.
 - Pisos com textura procedural por `FloorKind`. Paredes com altura, vidro translúcido e transparência nas paredes da frente quando o avatar passa atrás.
 - Móveis procedurais para todos os `FURNITURE_KINDS`, nas 4 rotações, com profundidade correta para móveis de vários tiles.
-- Câmera seguindo o próprio avatar. Zoom inteiro de 1 a 3 com a roda do mouse (o PROJECT §7.3 fala em 1x a 2x: confirme com o Coordenador). Setas e WASD andam 1 tile, via `onTileClick` do tile vizinho.
+- Câmera seguindo o próprio avatar. Zoom inteiro de 1x a 2x com a roda do mouse (PROJECT §7.3). Setas e WASD andam 1 tile, via `onTileClick` do tile vizinho.
 - Destaque do tile sob o mouse, nome sobre o avatar e balões com `showSpeech` por 5 s, sempre com o texto como texto.
 - Avatar desconectado semitransparente. Caminhada com os frames 1–4; o frame 0 é o parado.
 - Clique em parede ou em tile inalcançável não lança erro.

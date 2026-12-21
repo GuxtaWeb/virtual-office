@@ -60,8 +60,9 @@
     selfZoneId: string | null;                     // zona onde o próprio avatar está agora (muda a cada tile)
     lockedZoneIds: ReadonlySet<string>;
     serverNow(): number;                           // Date.now() + offset
-    move(to: TilePos): Promise<MoveState>;         // rejeita com ApiError (ex.: PATH_NOT_FOUND)
+    move(to: TilePos): Promise<MoveState>;         // rejeita com ApiError (PATH_NOT_FOUND, ZONE_LOCKED)
     setZoneLock(zoneId: string, locked: boolean): Promise<void>; // rejeita com ApiError (NOT_IN_ZONE, FORBIDDEN)
+    setMediaState(state: MediaState): Promise<void>; // microfone, câmera e tela (a Voz e o Vídeo chamam na Fase 3)
     socket: OfficeSocket | null;
     on<E extends keyof ServerToClientEvents>(event: E, handler: ServerToClientEvents[E]): () => void;
   }
@@ -97,20 +98,21 @@
 ### WP-MP · Multiplayer (`apps/api/src/modules/realtime`, `apps/web/src/features/{realtime,office}`) — F2-MP-01..03
 - **Servidor:**
   - `PresenceService` (Redis, chaves do EVENTS.md) implementa `PresenceReader`.
-  - `RealtimeGateway` trata `office:join` (membro? lotado?), monta o snapshot, mantém um socket por usuário por escritório e emite `session:replaced`.
-  - Também trata `office:leave` e `player:move` (valida, monta a grade com as zonas trancadas exceto a atual, faz `findPath` a partir de `nextAnchor`, usa `composeMove`, respeita `MAX_PATH_TILES` e `RATE_LIMITS.move`, e transmite `player:moved`).
+  - `RealtimeGateway` trata `office:join` (membro? lotado?), monta o snapshot, mantém um socket por usuário por escritório e emite `session:replaced`. Se o socket já está em outro escritório, faz antes o `office:leave` dele.
+  - Também trata `office:leave` e `player:move` (valida, monta a grade com as zonas trancadas exceto a atual, faz `findPath` a partir de `nextAnchor`, usa `composeMove`, recusa com `PATH_NOT_FOUND` rota com mais de `MAX_PATH_TILES` passos, sem cortar, respeita `RATE_LIMITS.move`, e transmite `player:moved`).
   - No disconnect: `player:presence false`, tolerância de 30 s e depois `player:left`.
   - **Sem piscar na troca de token:** o `AppIoAdapter` fecha o transporte quando o access token vence (a cada 15 min) e o cliente reconecta na hora. `player:presence false` só sai depois de 3 s sem reconectar. O cliente renova o token cerca de 1 min antes de vencer, para que a reconexão já use um token válido.
   - Assina `user.profile-updated` → `player:updated`.
   - **Tranca de sala** (movida da Fase 3 para cá, porque decide por onde se anda). `ZoneLockService` usa o Redis `zonelock:{officeId}` (zoneId → userId).
     - `zone:lock` só vale para zona `PRIVATE`, e só para quem está dentro dela agora (`NOT_IN_ZONE`; zona `OPEN` → `FORBIDDEN`).
-    - Com a sala trancada, ninguém entra: a rota é calculada sem os tiles dela, exceto para quem já está dentro e para OWNER/ADMIN.
+    - Com a sala trancada, ninguém entra: a rota é calculada sem os tiles dela, exceto para quem já está dentro e para OWNER/ADMIN. Destino dentro da sala trancada → `ZONE_LOCKED`; destino fora dela → a rota contorna a sala.
     - A tranca cai sozinha quando a sala esvazia: na chegada de um movimento, no `office:leave` e no fim da tolerância de reconexão.
     - Toda mudança emite `zone:locked`, e o snapshot traz `lockedZoneIds`.
+  - `media:state`: valida, grava em `PlayerState.media` no Redis e emite `player:media`. A Voz e o Vídeo usam na Fase 3 (EVENTS.md §12).
 - **Cliente:**
-  - `OfficeSessionProvider`/`useOfficeSession` com reconexão, refresh do token em `UNAUTHORIZED`, offset de relógio, `selfZoneId` (calculado com `currentTile` + `createZoneLookup`) e `setZoneLock`.
+  - `OfficeSessionProvider`/`useOfficeSession` com reconexão, refresh do token em `UNAUTHORIZED`, offset de relógio, `selfZoneId` (calculado com `currentTile` + `createZoneLookup`), `setZoneLock` e `setMediaState`.
   - `OfficeView` cria o `OfficeGame`, sincroniza os jogadores (`renderAvatarSheet`), manda o clique no tile para `move` e mostra balão em `chat:message` dos canais `OFFICE` e `ZONE`.
-- **Testes:** gateway com Socket.IO real e presença em memória (fake do Redis); dois clientes se veem; rota inválida → `PATH_NOT_FOUND`; mudar de rota no meio mantém continuidade; segunda aba → `session:replaced` (Review Focus 1); reconexão dentro de 30 s não gera `player:left` (Review Focus 2); tranca: MEMBER de fora recebe `PATH_NOT_FOUND` ao tentar entrar, ADMIN entra, e a tranca cai quando o último sai; provider com socket falso.
+- **Testes:** gateway com Socket.IO real e presença em memória (fake do Redis); dois clientes se veem; rota inválida → `PATH_NOT_FOUND`; mudar de rota no meio mantém continuidade; segunda aba → `session:replaced` (Review Focus 1); reconexão dentro de 30 s não gera `player:left` (Review Focus 2); tranca: MEMBER de fora recebe `ZONE_LOCKED` ao tentar entrar, ADMIN entra, e a tranca cai quando o último sai; provider com socket falso.
 
 ### WP-GE · Motor virtual (`packages/game`) — F2-GE-01
 - Renderer isométrico real no lugar do stub, mantendo a interface `OfficeGame`:
@@ -118,7 +120,7 @@
   - paredes com altura, o vidro translúcido e as paredes da frente com transparência quando o avatar passa atrás;
   - móveis procedurais para todos os `FURNITURE_KINDS`, nas 4 rotações;
   - profundidade correta com móveis de vários tiles;
-  - câmera seguindo o próprio avatar, zoom inteiro de 1 a 3 (roda do mouse), setas e WASD andando 1 tile (via `onTileClick` do tile vizinho);
+  - câmera seguindo o próprio avatar, zoom inteiro de 1x a 2x (roda do mouse; PROJECT §7.3), setas e WASD andando 1 tile (via `onTileClick` do tile vizinho);
   - destaque do tile sob o mouse;
   - nome sobre o avatar e balões de fala (`showSpeech`, 5 s, texto como texto);
   - avatar desconectado semitransparente;

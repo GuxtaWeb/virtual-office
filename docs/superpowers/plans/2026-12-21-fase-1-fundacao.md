@@ -44,7 +44,7 @@ infra/postgres/init/01-test-db.sql · infra/livekit/livekit.yaml
 packages/shared/  src/{index,constants,errors,iso,movement,pathfinding,map,catalog,avatar,avatar-sheet,events}.ts
                   src/schemas/{auth,office,chat,media}.ts · src/templates/default-office.ts
                   src/server/{index,password,tokens}.ts   (subpath "@vo/shared/server", só Node)
-packages/db/      prisma/schema.prisma · prisma.config.ts · prisma/migrations/0001_init/migration.sql
+packages/db/      prisma/schema.prisma · prisma.config.ts · prisma/migrations/20261221000000_init/migration.sql
                   src/{index,client,seed}.ts
 packages/game/    src/{index,types,office-game}.ts            (stub de boot do Phaser)
 packages/avatar/  src/{index,render}.ts                         (stub de compositor)
@@ -80,7 +80,7 @@ docs/             ARCHITECTURE.md · API.md · EVENTS.md · TASKS.md
 - `@vo/shared`: `zod`
 - `@vo/db`: `@prisma/client@7.10.1`, `@prisma/adapter-pg@7.10.1`, `pg`, `@vo/shared` · dev: `prisma@7.10.1`, `@types/pg`, `tsx`, `dotenv`
 - `@vo/game`: `phaser@3.90.0`, `@vo/shared` · `@vo/avatar`: `@vo/shared`
-- `@vo/api`: `@nestjs/{common,core,platform-express,websockets,platform-socket.io,jwt,throttler}`, `reflect-metadata`, `rxjs`, `socket.io`, `@socket.io/redis-adapter`, `ioredis`, `cookie-parser`, `livekit-server-sdk`, `zod`, `@vo/shared`, `@vo/db` · dev: `@nestjs/cli`, `@nestjs/schematics`, `@nestjs/testing`, `@types/express`, `@types/cookie-parser`, `@types/supertest`, `supertest`, `unplugin-swc`, `@swc/core`, `socket.io-client`
+- `@vo/api`: `@nestjs/{common,core,platform-express,websockets,platform-socket.io,jwt}` (*sem `throttler`: o rate limit é feito no Redis*), `reflect-metadata`, `rxjs`, `socket.io`, `@socket.io/redis-adapter`, `ioredis`, `cookie-parser`, `livekit-server-sdk`, `zod`, `@vo/shared`, `@vo/db` · dev: `@nestjs/cli`, `@nestjs/schematics`, `@nestjs/testing`, `@types/express`, `@types/cookie-parser`, `@types/supertest`, `supertest`, `unplugin-swc`, `@swc/core`, `socket.io-client`
 - `@vo/web`: `next`, `react`, `react-dom`, `zustand`, `socket.io-client`, `livekit-client`, `@vo/shared`, `@vo/game`, `@vo/avatar` · dev: `tailwindcss`, `@tailwindcss/postcss`, `@types/react`, `@types/react-dom`, `@testing-library/react`, `jsdom`
 - `@vo/e2e` (dev): `@playwright/test`, `socket.io-client`, `@vo/shared`
 
@@ -224,7 +224,7 @@ Tem que passar no `officeMapSchema`.
 
 ### Task 3: `@vo/db` — schema Prisma, migration e seed (Coordenador / Banco)
 
-**Files:** `packages/db/prisma/schema.prisma`, `packages/db/prisma.config.ts`, `packages/db/prisma/migrations/0001_init/migration.sql` + `migration_lock.toml`, `packages/db/src/{index,client,seed}.ts`, `packages/db/src/seed-data.ts`, teste `src/seed-data.test.ts`.
+**Files:** `packages/db/prisma/schema.prisma`, `packages/db/prisma.config.ts`, `packages/db/prisma/migrations/20261221000000_init/migration.sql` + `migration_lock.toml`, `packages/db/src/{index,client,seed}.ts`, `packages/db/src/seed-data.ts`, teste `src/seed-data.test.ts`.
 
 **Schema (decisões):**
 - generator `prisma-client`, `output = "../src/generated/prisma"`, `moduleFormat = "esm"`, `importFileExtension = "js"`. A pasta gerada vai para o `.gitignore`, e o build roda `prisma generate && tsc -b`.
@@ -242,7 +242,7 @@ Tem que passar no `officeMapSchema`.
 Scripts: `generate`, `build`, `migrate:deploy` (`prisma migrate deploy`), `migrate:dev`, `seed` (`tsx src/seed.ts`), `test`.
 
 - [ ] **Step 1:** teste `seed-data.test.ts`: `buildSeedData()` devolve 2 usuários com e-mails minúsculos, `verifyPassword(user.passwordHash, 'demo12345') === true`, mapa válido em `officeMapSchema` e papéis OWNER/MEMBER. Rodar → FALHA.
-- [ ] **Step 2:** escrever schema, config, `client.ts`, `seed-data.ts` e `seed.ts`. Gerar a migration **sem banco**: `prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > prisma/migrations/0001_init/migration.sql`.
+- [ ] **Step 2:** escrever schema, config, `client.ts`, `seed-data.ts` e `seed.ts`. Gerar a migration **sem banco**: `prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > prisma/migrations/20261221000000_init/migration.sql`.
 - [ ] **Step 3:** `npx prisma validate` → "is valid"; `npm run build -w @vo/db` → exit 0; `npm test -w @vo/db` → passa.
 - [ ] **Step 4 (quando o Docker estiver de pé):** `npm run services:up && npm run db:migrate && npm run db:seed` → migration aplicada e seed sem erro. Rodar o seed 2 vezes → sem duplicatas.
 - [ ] **Step 5:** commit `feat(db): schema prisma, migration inicial e seed`.
@@ -382,7 +382,7 @@ Scripts: `generate`, `build`, `migrate:deploy` (`prisma migrate deploy`), `migra
 | `POST /media/token` | membro | `mediaTokenInputSchema` → `MediaTokenResponse`. Em `zone`, exige estar na zona e ela não estar trancada (OWNER/ADMIN sempre entram) | 404, 409 `NOT_IN_ZONE`, 423 `ZONE_LOCKED` | 3 |
 | `GET /health` | pública | → `{ status, db, redis }` | 503 | 1 |
 
-**Registro inicial de tarefas (vai para `docs/TASKS.md`):**
+**Registro inicial de tarefas** (retrato do início do projeto; o registro vivo, com as decisões posteriores, é o `docs/TASKS.md`):
 
 | ID | Fase | Agente | Tarefa | Depende de |
 |---|---|---|---|---|

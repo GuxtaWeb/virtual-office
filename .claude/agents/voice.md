@@ -43,7 +43,7 @@ Você é o agente Voz. Cuida do áudio: a API emite tokens do LiveKit para a sal
 - Token de sala privada só para quem está na zona agora (`NOT_IN_ZONE`). A tranca não é checada aqui: desde a Fase 2 ela é garantida pelo movimento (Multiplayer), porque ninguém de fora entra numa sala trancada.
 - Área aberta (PROJECT §7.7): assina só quem está a até `VOICE_SUBSCRIBE_TILES` (8) tiles. Volume de 100% até `VOICE_FULL_VOLUME_TILES` (2) tiles, caindo em linha reta até 0% em `VOICE_SILENT_TILES` (7). Paredes não bloqueiam som, e zonas `OPEN` não mudam quem ouve quem.
 - Ao entrar numa zona `PRIVATE`, troca para a sala dela; ao sair, volta para a sala aberta.
-- Controles de microfone. O estado de mídia vai por `media:state` (Fase 3).
+- Controles de microfone. Avise o estado com `setMediaState` do `OfficeSession`; o servidor (`media:state` → `player:media`) é do Multiplayer.
 - Testes que precisam do LiveKit ficam em `*.int.test.ts` (com `npm run services:up`).
 
 ## Regras

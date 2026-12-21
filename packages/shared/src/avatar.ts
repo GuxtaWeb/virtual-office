@@ -61,7 +61,9 @@ export type PantsStyle = (typeof AVATAR_STYLES.pants)[number];
 export type ShoesStyle = (typeof AVATAR_STYLES.shoes)[number];
 export type AccessoryStyle = (typeof AVATAR_STYLES.accessory)[number];
 
-function keysOf<T extends Record<string, string>>(obj: T): [keyof T & string, ...(keyof T & string)[]] {
+function keysOf<T extends Record<string, string>>(
+  obj: T,
+): [keyof T & string, ...(keyof T & string)[]] {
   return Object.keys(obj) as [keyof T & string, ...(keyof T & string)[]];
 }
 
@@ -93,7 +95,8 @@ export const DEFAULT_AVATAR: AvatarAppearance = {
 
 /** Aparência aleatória válida (usada no cadastro). */
 export function randomAvatar(rng: () => number = Math.random): AvatarAppearance {
-  const pick = <T>(items: readonly T[]): T => items[Math.min(items.length - 1, Math.floor(rng() * items.length))]!;
+  const pick = <T>(items: readonly T[]): T =>
+    items[Math.min(items.length - 1, Math.floor(rng() * items.length))]!;
   return {
     skin: pick(skinIds),
     hair: { style: pick(AVATAR_STYLES.hair), color: pick(hairColorIds) },

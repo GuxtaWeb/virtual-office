@@ -1,4 +1,9 @@
-import { createDefaultOfficeMap, type AvatarAppearance, type OfficeMapData, type OfficeRole } from '@vo/shared';
+import {
+  createDefaultOfficeMap,
+  type AvatarAppearance,
+  type OfficeMapData,
+  type OfficeRole,
+} from '@vo/shared';
 import { hashPassword } from '@vo/shared/server';
 import type { Prisma, PrismaClient } from './generated/prisma/client.js';
 
@@ -93,7 +98,11 @@ export async function runSeed(prisma: PrismaClient): Promise<SeedData> {
     });
     await tx.officeMap.upsert({
       where: { officeId_version: { officeId: data.office.id, version: 1 } },
-      create: { officeId: data.office.id, version: 1, data: data.office.map as Prisma.InputJsonValue },
+      create: {
+        officeId: data.office.id,
+        version: 1,
+        data: data.office.map as Prisma.InputJsonValue,
+      },
       update: {},
     });
 

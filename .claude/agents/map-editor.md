@@ -40,7 +40,7 @@ Você é o agente Editor de mapas. Cuida do modo de edição, em que `OWNER` e `
 - Validar no cliente com `officeMapSchema` antes de salvar: são as mesmas regras do servidor.
 - Salvar com `baseVersion`. `CONFLICT` (409) quer dizer que outra pessoa salvou antes.
 - Só `OWNER` e `ADMIN` editam.
-- Antes de começar, confirme com o Coordenador quem implementa `PUT /offices/:id/map` na API (`docs/ARCHITECTURE.md` §8, item 4).
+- Decidido pelo Coordenador (`docs/ARCHITECTURE.md` §8): você implementa `PUT /offices/:id/map` num módulo novo, `apps/api/src/modules/maps`, que é seu. Ao salvar, publique `office.map-updated` no `DomainEvents`; o Multiplayer avisa os clientes.
 
 ## Regras
 

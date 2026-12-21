@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { avatarAppearanceSchema, DEFAULT_AVATAR, randomAvatar } from './avatar.js';
 import { avatarFrameRect, AVATAR_SHEET } from './avatar-sheet.js';
 import { emailSchema, passwordSchema, registerInputSchema } from './schemas/auth.js';
-import { chatHistoryQuerySchema, chatSendInputSchema, chatTextSchema, dmKey } from './schemas/chat.js';
+import {
+  chatHistoryQuerySchema,
+  chatSendInputSchema,
+  chatTextSchema,
+  dmKey,
+} from './schemas/chat.js';
 import { mediaRoomName } from './schemas/media.js';
 import { createInviteInputSchema } from './schemas/office.js';
 
@@ -18,7 +23,11 @@ describe('auth', () => {
   });
 
   it('cadastro apara o nome de exibição', () => {
-    const input = registerInputSchema.parse({ email: 'a@b.co', password: '12345678', displayName: '  Ana  ' });
+    const input = registerInputSchema.parse({
+      email: 'a@b.co',
+      password: '12345678',
+      displayName: '  Ana  ',
+    });
     expect(input.displayName).toBe('Ana');
   });
 });
@@ -33,7 +42,9 @@ describe('chat', () => {
 
   it('DM exige destinatário', () => {
     expect(chatSendInputSchema.safeParse({ channel: 'DM', text: 'oi' }).success).toBe(false);
-    expect(chatSendInputSchema.safeParse({ channel: 'DM', toUserId: 'u2', text: 'oi' }).success).toBe(true);
+    expect(
+      chatSendInputSchema.safeParse({ channel: 'DM', toUserId: 'u2', text: 'oi' }).success,
+    ).toBe(true);
     expect(chatSendInputSchema.safeParse({ channel: 'OFFICE', text: 'oi' }).success).toBe(true);
   });
 
@@ -77,6 +88,8 @@ describe('office e media', () => {
 
   it('monta o nome da sala de mídia', () => {
     expect(mediaRoomName('o1', { type: 'open' })).toBe('office:o1:open');
-    expect(mediaRoomName('o1', { type: 'zone', zoneId: 'meeting-a' })).toBe('office:o1:zone:meeting-a');
+    expect(mediaRoomName('o1', { type: 'zone', zoneId: 'meeting-a' })).toBe(
+      'office:o1:zone:meeting-a',
+    );
   });
 });

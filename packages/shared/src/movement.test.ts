@@ -13,10 +13,19 @@ import {
 const T0 = 1_000_000;
 
 describe('sampleMove', () => {
-  const m: MoveState = { from: { x: 0, y: 0 }, path: [{ x: 1, y: 0 }], startedAt: T0, direction: 'SE' };
+  const m: MoveState = {
+    from: { x: 0, y: 0 },
+    path: [{ x: 1, y: 0 }],
+    startedAt: T0,
+    direction: 'SE',
+  };
 
   it('interpola no meio do passo', () => {
-    expect(sampleMove(m, T0 + 125)).toEqual({ position: { x: 0.5, y: 0 }, direction: 'SE', moving: true });
+    expect(sampleMove(m, T0 + 125)).toEqual({
+      position: { x: 0.5, y: 0 },
+      direction: 'SE',
+      moving: true,
+    });
   });
 
   it('para no último tile ao fim da rota', () => {
@@ -123,7 +132,12 @@ describe('composeMove (mudar de rota sem voltar nem teleportar)', () => {
   it('parado começa do tile atual, agora', () => {
     const now = T0 + 9_000;
     const redirected = composeMove(m, now, [{ x: 3, y: 1 }]);
-    expect(redirected).toEqual({ from: { x: 3, y: 0 }, path: [{ x: 3, y: 1 }], startedAt: now, direction: 'SW' });
+    expect(redirected).toEqual({
+      from: { x: 3, y: 0 },
+      path: [{ x: 3, y: 1 }],
+      startedAt: now,
+      direction: 'SW',
+    });
   });
 
   it('rota vazia a partir da âncora termina no próximo tile', () => {

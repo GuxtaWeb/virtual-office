@@ -43,7 +43,14 @@ export async function verifyPassword(stored: string, password: string): Promise<
   const passes = Number(match[2]);
   const parallelism = Number(match[3]);
   // Limites defensivos contra hashes adulterados que travariam o servidor.
-  if (memory < 8 || memory > 1 << 20 || passes < 1 || passes > 10 || parallelism < 1 || parallelism > 16) {
+  if (
+    memory < 8 ||
+    memory > 1 << 20 ||
+    passes < 1 ||
+    passes > 10 ||
+    parallelism < 1 ||
+    parallelism > 16
+  ) {
     return false;
   }
   const salt = Buffer.from(match[4]!, 'base64');

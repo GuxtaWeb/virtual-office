@@ -30,16 +30,16 @@ Você é o agente Vídeo. Cuida da câmera e da tela no cliente: bolhas de câme
 
 ## Suas tarefas
 
-| ID       | Tarefa                                                                                                                           |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| F3-VI-01 | Bolhas de câmera na área aberta; grade estilo Meet na sala privada; compartilhamento de tela (só em sala privada); `media:state` |
+| ID       | Tarefa                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F3-VI-01 | Bolhas de câmera na área aberta; grade estilo Meet na sala privada; compartilhamento de tela (só em sala privada); câmera e tela avisadas por `setMediaState` |
 
 ## O que não pode faltar
 
 - Área aberta: bolhas de câmera de quem está a até `VIDEO_BUBBLE_TILES` (3) tiles.
 - Sala privada: grade estilo Meet com todos os participantes. Compartilhamento de tela só dentro de sala privada.
 - O estado de microfone, câmera e tela vai por `media:state`; os outros recebem `player:media`.
-- Antes de começar, confirme com o Coordenador quem implementa `media:state` → `player:media` na API (`docs/ARCHITECTURE.md` §8, item 5). A sua pasta é só da web.
+- Decidido pelo Coordenador: o servidor de `media:state` → `player:media` é do Multiplayer (Fase 2). Você só chama `setMediaState` do `OfficeSession` no cliente; a sua pasta é só da web.
 
 ## Regras
 

@@ -1,4 +1,10 @@
-export const FLOOR_KINDS = ['wood', 'carpet-blue', 'carpet-gray', 'tile-white', 'concrete'] as const;
+export const FLOOR_KINDS = [
+  'wood',
+  'carpet-blue',
+  'carpet-gray',
+  'tile-white',
+  'concrete',
+] as const;
 export type FloorKind = (typeof FLOOR_KINDS)[number];
 
 export const WALL_KINDS = ['plaster', 'glass', 'brick'] as const;
@@ -39,12 +45,22 @@ export const FURNITURE_CATALOG: Record<FurnitureKind, FurnitureSpec> = {
   desk: { label: 'Mesa', size: { w: 2, h: 1 }, blocking: true, seat: false },
   'desk-pc': { label: 'Mesa com computador', size: { w: 2, h: 1 }, blocking: true, seat: false },
   chair: { label: 'Cadeira', size: { w: 1, h: 1 }, blocking: false, seat: true },
-  'office-chair': { label: 'Cadeira de escritório', size: { w: 1, h: 1 }, blocking: false, seat: true },
+  'office-chair': {
+    label: 'Cadeira de escritório',
+    size: { w: 1, h: 1 },
+    blocking: false,
+    seat: true,
+  },
   sofa: { label: 'Sofá', size: { w: 2, h: 1 }, blocking: false, seat: true },
   armchair: { label: 'Poltrona', size: { w: 1, h: 1 }, blocking: false, seat: true },
   'meeting-table': { label: 'Mesa de reunião', size: { w: 3, h: 2 }, blocking: true, seat: false },
   'coffee-table': { label: 'Mesa de centro', size: { w: 2, h: 1 }, blocking: true, seat: false },
-  'reception-desk': { label: 'Balcão de recepção', size: { w: 3, h: 1 }, blocking: true, seat: false },
+  'reception-desk': {
+    label: 'Balcão de recepção',
+    size: { w: 3, h: 1 },
+    blocking: true,
+    seat: false,
+  },
   bookshelf: { label: 'Estante', size: { w: 2, h: 1 }, blocking: true, seat: false },
   plant: { label: 'Planta', size: { w: 1, h: 1 }, blocking: true, seat: false },
   lamp: { label: 'Luminária', size: { w: 1, h: 1 }, blocking: true, seat: false },

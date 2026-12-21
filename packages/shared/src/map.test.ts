@@ -77,6 +77,13 @@ describe('officeMapSchema rejeita mapas inválidos', () => {
     expect(issuePaths(map).some((p) => p.startsWith('zones'))).toBe(true);
   });
 
+  it('tile repetido dentro da mesma zona', () => {
+    const map = base();
+    const zone = map.zones[0]!;
+    zone.tiles.push(zone.tiles[0]!);
+    expect(issuePaths(map)).toContain(`zones.0.tiles.${zone.tiles.length - 1}`);
+  });
+
   it('arrays de piso com tamanho errado', () => {
     const map = base();
     map.floor.pop();

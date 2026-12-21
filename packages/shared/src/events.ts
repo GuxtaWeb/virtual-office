@@ -54,7 +54,7 @@ export interface ClientToServerEvents {
   'chat:send': (payload: ChatSendInput, ack: AckFn<ChatMessageDto>) => void;
   /** Fase 2 (Multiplayer): só quem está dentro de uma zona PRIVATE tranca ou destranca. */
   'zone:lock': (payload: ZoneLockInput, ack: AckFn<{ zoneId: string; locked: boolean }>) => void;
-  /** Fase 3. */
+  /** Fase 2 (Multiplayer: grava em `PlayerState.media` e emite `player:media`); a Voz e o Vídeo usam na Fase 3. */
   'media:state': (payload: MediaState, ack: AckFn<null>) => void;
 }
 
@@ -64,11 +64,15 @@ export interface ServerToClientEvents {
   'player:left': (payload: { userId: string }) => void;
   'player:moved': (payload: { userId: string; move: MoveState }) => void;
   'player:presence': (payload: { userId: string; connected: boolean }) => void;
-  'player:updated': (payload: { userId: string; displayName: string; avatar: AvatarAppearance }) => void;
+  'player:updated': (payload: {
+    userId: string;
+    displayName: string;
+    avatar: AvatarAppearance;
+  }) => void;
   'chat:message': (payload: ChatMessageDto) => void;
   /** A mesma conta entrou no escritório por outro socket; este foi desligado. */
   'session:replaced': (payload: Empty) => void;
-  /** Fase 3. */
+  /** Fase 2 (Multiplayer); a Voz e o Vídeo usam na Fase 3. */
   'player:media': (payload: { userId: string } & MediaState) => void;
   /** Fase 2 (Multiplayer). `byUserId` é `null` quando a tranca se desfaz sozinha. */
   'zone:locked': (payload: { zoneId: string; locked: boolean; byUserId: string | null }) => void;

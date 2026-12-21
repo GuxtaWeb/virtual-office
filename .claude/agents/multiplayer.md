@@ -41,14 +41,16 @@ Você é o agente Multiplayer. O servidor é a autoridade de posição: você cu
 
 - `PresenceService` (Redis, chaves do `docs/EVENTS.md` §9) implementa `PresenceReader`. Chat e Voz dependem dele: não mude a assinatura sem o Coordenador.
 - `RealtimeGateway`: `office:join` (membro? lotado?), snapshot, um socket por usuário por escritório com `session:replaced`, e `office:leave`.
-- `player:move`: grade com as salas trancadas menos a zona atual (sem bloqueio para `OWNER` e `ADMIN`), `findPath` a partir de `nextAnchor`, `composeMove`, `MAX_PATH_TILES` e `RATE_LIMITS.move`. Transmite `player:moved`.
+- `player:move`: grade com as salas trancadas menos a zona atual (sem bloqueio para `OWNER` e `ADMIN`), `findPath` a partir de `nextAnchor`, `composeMove`, rota com mais de `MAX_PATH_TILES` passos recusada com `PATH_NOT_FOUND` (sem cortar) e `RATE_LIMITS.move`. Transmite `player:moved`. `office:join` com o socket em outro escritório faz antes o `office:leave` dele.
 - No disconnect: `player:presence` com `connected: false`, 30 s de tolerância e depois `player:left`.
 - `user.profile-updated` vira `player:updated`.
-- Tranca (`ZoneLockService`, Redis `zonelock:{officeId}`): só zona `PRIVATE` e só para quem está dentro (`NOT_IN_ZONE`; zona `OPEN` → `FORBIDDEN`). Com a sala trancada, ninguém de fora entra (`PATH_NOT_FOUND`), exceto `OWNER` e `ADMIN`. A tranca cai sozinha quando a sala esvazia (chegada de movimento, `office:leave`, fim da tolerância), com `zone:locked { locked: false, byUserId: null }`.
+- Tranca (`ZoneLockService`, Redis `zonelock:{officeId}`): só zona `PRIVATE` e só para quem está dentro (`NOT_IN_ZONE`; zona `OPEN` → `FORBIDDEN`). Com a sala trancada, ninguém de fora entra (destino dentro dela → `ZONE_LOCKED`; destino fora → a rota contorna a sala), exceto `OWNER` e `ADMIN`. A tranca cai sozinha quando a sala esvazia (chegada de movimento, `office:leave`, fim da tolerância), com `zone:locked { locked: false, byUserId: null }`.
 - Cliente: `OfficeSessionProvider` e `useOfficeSession` (`docs/EVENTS.md` §1.1), com reconexão, refresh em `UNAUTHORIZED`, offset de relógio, `selfZoneId` e `setZoneLock`. Status `replaced` com o aviso "Você abriu este escritório em outra aba".
+- `media:state`: valida, grava em `PlayerState.media` e emite `player:media`. No cliente, `setMediaState(state)` no `OfficeSession` (a Voz e o Vídeo usam na Fase 3).
+- Sem piscar na troca de token: `player:presence false` só depois de 3 s sem reconectar; o cliente renova o token cerca de 1 min antes de vencer (EVENTS.md §12).
 - `OfficeView` cria o `OfficeGame`, sincroniza os jogadores com `renderAvatarSheet`, manda o clique no tile para `move` e mostra balão para `chat:message` de `OFFICE` e `ZONE`.
-- Testes: gateway com Socket.IO real e presença em memória; dois clientes se veem; rota inválida → `PATH_NOT_FOUND`; troca de rota no meio mantém a continuidade; segunda aba → `session:replaced`; reconexão em menos de 30 s sem `player:left`; tranca (MEMBER de fora recebe `PATH_NOT_FOUND`, ADMIN entra, a tranca cai quando o último sai); provider com socket falso.
-- Combine com o Coordenador os pontos em aberto do `docs/EVENTS.md` §12 que são seus: rotas acima de `MAX_PATH_TILES` e `office:join` num socket que já está em outro escritório.
+- Testes: gateway com Socket.IO real e presença em memória; dois clientes se veem; rota inválida → `PATH_NOT_FOUND`; troca de rota no meio mantém a continuidade; segunda aba → `session:replaced`; reconexão em menos de 30 s sem `player:left`; tranca (MEMBER de fora recebe `ZONE_LOCKED`, ADMIN entra, a tranca cai quando o último sai); provider com socket falso.
+- Os pontos que eram abertos no `docs/EVENTS.md` §12 já estão decididos; siga o que está lá.
 
 ## Regras
 

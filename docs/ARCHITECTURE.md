@@ -368,13 +368,13 @@ Fixados pelo Coordenador antes do disparo, com stubs que já compilam:
 
 Decisões de produto (sem recuperação de senha, três papéis, paredes que não bloqueiam som, tela só em sala privada e outras) estão no `docs/PROJECT.md` §2 e §7.
 
-## 8. Pontos em aberto de arquitetura
+## 8. Decisões de propriedade e comportamento (Coordenador)
 
-Lacunas de propriedade e de comportamento que os planos não fecham. O Coordenador decide.
+Lacunas que os planos não fechavam, já decididas. O PROJECT §8 e o `CLAUDE.md` refletem estas decisões.
 
-1. **Infraestrutura comum da API depois da F1-05.** O plano da Fase 2 dá ao Coordenador o `app.module.ts` e o `DomainEvents`, mas nenhum agente fica com o resto de `config/`, `infra/` e `common/`. Hoje, mudar algo ali passa pelo Coordenador.
-2. **`apps/web/src/features/admin`.** A Task 6 cria essa pasta, mas o PROJECT §8 dá à Administração `apps/web/src/app/admin`.
-3. **Convites.** `apps/api/src/modules/invites` é do Backend (PROJECT §8), mas a F4-AD-01 (Administração) faz a API de convites.
-4. **`PUT /offices/:id/map` na API.** A F4-ME-01 é do Editor de mapas, que não tem módulo na API.
-5. **`media:state` no servidor.** A F3-VI-01 é do Vídeo, que só tem pasta na web.
-6. **Token expirado com o socket aberto.** O PROJECT §7.1 manda derrubar o socket quando o access token expira, mas nenhuma tarefa cobre isso.
+1. **Infraestrutura comum da API** (`apps/api/src/{common,config,infra,testing}`, `app.module.ts`, `main.ts`, `app.setup.ts`): é do Coordenador. Quem precisar mudar algo ali pede no `docs/TASKS.md`.
+2. **`apps/web/src/features/admin`**: da Administração, junto com `apps/web/src/app/admin` (Fase 4).
+3. **Convites** (`apps/api/src/modules/invites`): passam do Backend para a Administração na Fase 4 (F4-AD-01). O Backend não tem tarefa de convites.
+4. **`PUT /offices/:id/map`**: do Editor de mapas, num módulo novo `apps/api/src/modules/maps` (F4-ME-01). Ao salvar, publica `office.map-updated` no `DomainEvents`.
+5. **`media:state` no servidor**: do Multiplayer, na Fase 2 (grava em `PlayerState.media` e emite `player:media`). A Voz e o Vídeo só chamam `setMediaState` no cliente (EVENTS.md §12).
+6. **Token expirado com o socket aberto**: resolvido na F1-05. O `AppIoAdapter` fecha o transporte quando o token vence; o cliente renova antes e reconecta, e o servidor só avisa a desconexão depois de 3 s (EVENTS.md §12).

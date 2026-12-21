@@ -66,6 +66,7 @@ Ponto de integração do plano da Fase 2. `apps/web/src/features/realtime` (Mult
 | `serverNow()`                 | `Date.now() + offset` (§6)                                                                                             |
 | `move(to)`                    | emite `player:move`; resolve com o `MoveState` do servidor ou rejeita com `ApiError` (ex.: `PATH_NOT_FOUND`)           |
 | `setZoneLock(zoneId, locked)` | emite `zone:lock`; rejeita com `ApiError` (`NOT_IN_ZONE`, `FORBIDDEN`)                                                 |
+| `setMediaState(state)`        | emite `media:state` (microfone, câmera e tela); a Voz e o Vídeo chamam na Fase 3                                       |
 | `socket`                      | o `OfficeSocket`, ou `null`                                                                                            |
 | `on(event, handler)`          | assina um evento servidor → cliente; devolve a função que cancela                                                      |
 
@@ -87,14 +88,14 @@ type Ack<T> = { ok: true; data: T } | { ok: false; error: { code: ErrorCode; mes
 
 Todos com ack `Ack<T>`. "Tarefa" é o ID em `docs/TASKS.md`.
 
-| Evento         | Payload (TS)                                                        | `T` (dados do ack)                    | Validação (`clientEventSchemas`)            | Erros previstos no ack                                      | Fase | Tarefa   |
-| -------------- | ------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------- | ----------------------------------------------------------- | ---- | -------- |
-| `office:join`  | `OfficeJoinInput` = `{ officeId: string }`                          | `OfficeSnapshot`                      | `officeId`: string de 1 a 64                | `NOT_FOUND`, `OFFICE_FULL`                                  | 2    | F2-MP-01 |
-| `office:leave` | `{}` (`Record<string, never>`)                                      | `null`                                | objeto vazio                                | —                                                           | 2    | F2-MP-01 |
-| `player:move`  | `PlayerMoveInput` = `{ to: TilePos }`                               | `{ move: MoveState }`                 | `to`: `tilePosSchema` (inteiros de 0 a 63)  | `NOT_IN_OFFICE`, `PATH_NOT_FOUND`, `RATE_LIMITED`           | 2    | F2-MP-02 |
-| `chat:send`    | `ChatSendInput`                                                     | `ChatMessageDto`                      | `chatSendInputSchema`                       | `NOT_IN_OFFICE`, `NOT_IN_ZONE`, `NOT_FOUND`, `RATE_LIMITED` | 2    | F2-CH-01 |
-| `zone:lock`    | `ZoneLockInput` = `{ zoneId: string; locked: boolean }`             | `{ zoneId: string; locked: boolean }` | `zoneId`: `zoneIdSchema`; `locked`: boolean | `NOT_IN_OFFICE`, `NOT_IN_ZONE`, `FORBIDDEN`                 | 2    | F2-MP-02 |
-| `media:state`  | `MediaState` = `{ mic: boolean; camera: boolean; screen: boolean }` | `null`                                | `mediaStateSchema`                          | `NOT_IN_OFFICE`                                             | 3    | F3-VI-01 |
+| Evento         | Payload (TS)                                                        | `T` (dados do ack)                    | Validação (`clientEventSchemas`)            | Erros previstos no ack                                           | Fase | Tarefa   |
+| -------------- | ------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- | ---- | -------- |
+| `office:join`  | `OfficeJoinInput` = `{ officeId: string }`                          | `OfficeSnapshot`                      | `officeId`: string de 1 a 64                | `NOT_FOUND`, `OFFICE_FULL`                                       | 2    | F2-MP-01 |
+| `office:leave` | `{}` (`Record<string, never>`)                                      | `null`                                | objeto vazio                                | —                                                                | 2    | F2-MP-01 |
+| `player:move`  | `PlayerMoveInput` = `{ to: TilePos }`                               | `{ move: MoveState }`                 | `to`: `tilePosSchema` (inteiros de 0 a 63)  | `NOT_IN_OFFICE`, `PATH_NOT_FOUND`, `ZONE_LOCKED`, `RATE_LIMITED` | 2    | F2-MP-02 |
+| `chat:send`    | `ChatSendInput`                                                     | `ChatMessageDto`                      | `chatSendInputSchema`                       | `NOT_IN_OFFICE`, `NOT_IN_ZONE`, `NOT_FOUND`, `RATE_LIMITED`      | 2    | F2-CH-01 |
+| `zone:lock`    | `ZoneLockInput` = `{ zoneId: string; locked: boolean }`             | `{ zoneId: string; locked: boolean }` | `zoneId`: `zoneIdSchema`; `locked`: boolean | `NOT_IN_OFFICE`, `NOT_IN_ZONE`, `FORBIDDEN`                      | 2    | F2-MP-02 |
+| `media:state`  | `MediaState` = `{ mic: boolean; camera: boolean; screen: boolean }` | `null`                                | `mediaStateSchema`                          | `NOT_IN_OFFICE`                                                  | 2    | F2-MP-01 |
 
 Qualquer evento também pode responder `VALIDATION_FAILED` (payload fora do schema) e `INTERNAL`.
 
@@ -120,7 +121,7 @@ type ChatSendInput =
 | `chat:message`       | `ChatMessageDto`                                                    | `OFFICE`: `office:{id}`; `ZONE`: `user:{id}` de quem está na zona; `DM`: `user:{id}` do remetente e do destinatário | `chat:send` aceito                                                                           | 2    | F2-CH-01               |
 | `session:replaced`   | `{}` (`Record<string, never>`)                                      | o socket antigo                                                                                                     | a mesma conta entrou no mesmo escritório por outro socket; o antigo é desligado              | 2    | F2-MP-01               |
 | `zone:locked`        | `{ zoneId: string; locked: boolean; byUserId: string \| null }`     | `office:{id}`                                                                                                       | `zone:lock` aceito; `byUserId` é `null` quando a tranca cai sozinha                          | 2    | F2-MP-02               |
-| `player:media`       | `{ userId: string } & MediaState`                                   | `office:{id}`                                                                                                       | `media:state` aceito                                                                         | 3    | F3-VI-01               |
+| `player:media`       | `{ userId: string } & MediaState`                                   | `office:{id}`                                                                                                       | `media:state` aceito                                                                         | 2    | F2-MP-01               |
 | `office:map-updated` | `{ mapVersion: number; map: OfficeMapData }`                        | `office:{id}`                                                                                                       | o Multiplayer recebe `office.map-updated` depois de `PUT /offices/:id/map` (§10)             | 4    | F4-ME-01 e Multiplayer |
 
 A coluna "Destino" sai das salas, do `RealtimeEmitter` e do `PresenceReader`. Quem implementa pode refinar (por exemplo, excluir quem originou a ação) sem mudar o contrato, porque o cliente segue duas regras:
@@ -194,7 +195,7 @@ interface MoveState {
 5. `path = findPath(grid, anchor.tile, to)`.
    - `null` (fora do mapa, parede, móvel que bloqueia, área isolada, sala trancada) → `PATH_NOT_FOUND`.
    - `[]` (destino = âncora) é válido: o avatar só termina o passo em que está.
-6. A rota respeita `MAX_PATH_TILES` (256). Ver §12, item 2.
+6. Rota com mais de `MAX_PATH_TILES` (256) passos é recusada com `PATH_NOT_FOUND`, nunca cortada (§12).
 7. `move = composeMove(m, now, path)`. O servidor grava `move` na presença, emite `player:moved { userId, move }` em `office:{id}` e responde `{ ok: true, data: { move } }`.
 
 O A\* é determinístico (vizinhos na ordem `+x, +y, −x, −y`; desempate por `f`, depois `h`, depois ordem de inserção). Por isso o cliente pode calcular a mesma rota com `findPath` para pré-visualizar o caminho.
@@ -229,15 +230,15 @@ Exemplo (o mesmo de `movement.test.ts`): `m = { from: (0,0), path: [(1,0), (2,0)
 
 Passou da Fase 3 (Voz) para a Fase 2 (Multiplayer) porque decide por onde se anda. Implementação: `ZoneLockService`, com o estado no Redis (`zonelock:{officeId}`, §9). Tarefa F2-MP-02.
 
-| Regra                   | Detalhe                                                                                                                                                        |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Quem tranca e destranca | Só quem está **dentro** da zona agora (`NOT_IN_ZONE` para quem está fora).                                                                                     |
-| Que zona                | Só zona `PRIVATE`. Zona `OPEN` → `FORBIDDEN`.                                                                                                                  |
-| Efeito                  | Com a sala trancada, a rota de `player:move` é calculada sem os tiles dela (`buildWalkGrid` com `blockedZoneIds`). Quem tentar entrar recebe `PATH_NOT_FOUND`. |
-| Exceções                | Quem já está dentro anda livremente pela sala e pode sair. `OWNER` e `ADMIN` sempre entram.                                                                    |
-| Fim automático          | A tranca cai sozinha quando a sala esvazia: na chegada de um movimento, no `office:leave` e no fim da tolerância de reconexão (30 s).                          |
-| Aviso                   | Toda mudança emite `zone:locked` em `office:{id}`, com `byUserId` = quem mudou, ou `null` quando a tranca cai sozinha. O snapshot traz `lockedZoneIds`.        |
-| Mídia                   | Na Fase 3, o token LiveKit da sala (`POST /media/token`) só exige estar na zona: a tranca já é garantida pelo movimento.                                       |
+| Regra                   | Detalhe                                                                                                                                                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Quem tranca e destranca | Só quem está **dentro** da zona agora (`NOT_IN_ZONE` para quem está fora).                                                                                                                                                                                   |
+| Que zona                | Só zona `PRIVATE`. Zona `OPEN` → `FORBIDDEN`.                                                                                                                                                                                                                |
+| Efeito                  | Com a sala trancada, a rota de `player:move` é calculada sem os tiles dela (`buildWalkGrid` com `blockedZoneIds`). Destino dentro da sala trancada → `ZONE_LOCKED`; destino fora dela → a rota contorna a sala (ou `PATH_NOT_FOUND`, se não houver caminho). |
+| Exceções                | Quem já está dentro anda livremente pela sala e pode sair. `OWNER` e `ADMIN` sempre entram.                                                                                                                                                                  |
+| Fim automático          | A tranca cai sozinha quando a sala esvazia: na chegada de um movimento, no `office:leave` e no fim da tolerância de reconexão (30 s).                                                                                                                        |
+| Aviso                   | Toda mudança emite `zone:locked` em `office:{id}`, com `byUserId` = quem mudou, ou `null` quando a tranca cai sozinha. O snapshot traz `lockedZoneIds`.                                                                                                      |
+| Mídia                   | Na Fase 3, o token LiveKit da sala (`POST /media/token`) só exige estar na zona: a tranca já é garantida pelo movimento.                                                                                                                                     |
 
 ```mermaid
 sequenceDiagram
@@ -254,7 +255,7 @@ sequenceDiagram
     S-->>A: ack { ok: true, data: { zoneId: 'meeting-a', locked: true } }
     B->>S: player:move { to: tile dentro da Sala Aurora }
     S->>S: buildWalkGrid(map, { blockedZoneIds: ['meeting-a'] })
-    S-->>B: ack { ok: false, error: { code: 'PATH_NOT_FOUND' } }
+    S-->>B: ack { ok: false, error: { code: 'ZONE_LOCKED' } }
     Note over A,S: Ana sai e a sala fica vazia
     S->>R: HDEL zonelock:{officeId} meeting-a
     S-->>O: zone:locked { zoneId: 'meeting-a', locked: false, byUserId: null }
@@ -342,14 +343,12 @@ Valores de `RATE_LIMITS` (`packages/shared/src/constants.ts`):
 | `chat`  | 5        | 5 000      | `chat:send`, por socket             | ack `RATE_LIMITED`      |
 | `login` | 5        | 60 000     | `POST /auth/login`, por IP + e-mail | HTTP 429 `RATE_LIMITED` |
 
-## 12. Pontos em aberto
+## 12. Pontos resolvidos pelo Coordenador
 
-Decisões que os planos não fecham. O Coordenador resolve e atualiza este arquivo.
-
-1. **Token expirado com o socket aberto.** O PROJECT §7.1 diz que o socket é derrubado quando o access token expira, mas nenhuma tarefa cobre isso. Hoje o token só é checado no handshake.
-2. **Rotas maiores que `MAX_PATH_TILES`.** O plano da Fase 2 manda respeitar o limite, mas não diz se o servidor recusa (`PATH_NOT_FOUND`) ou corta a rota.
-3. **Quem implementa `media:state` → `player:media` na API.** A F3-VI-01 é do Vídeo, que só tem pasta na web. Pode ser a Voz (`modules/media`) ou o Multiplayer (`modules/realtime`).
-4. **`office:join` num socket que já está em outro escritório.** Proposta: sair do anterior antes, como num `office:leave`.
+1. **Token expirado com o socket aberto.** Resolvido na F1-05: o `AppIoAdapter` fecha o transporte quando o access token vence, e o cliente reconecta sozinho com o token novo. O cliente renova o token cerca de 1 min antes de vencer, e o servidor só emite `player:presence { connected: false }` depois de 3 s sem reconexão, para os avatares não piscarem a cada 15 min (F2-MP-03).
+2. **Rotas maiores que `MAX_PATH_TILES`.** Recusadas com `PATH_NOT_FOUND`. Cortar a rota levaria o avatar a um lugar que a pessoa não escolheu.
+3. **`media:state` → `player:media`.** É do Multiplayer, na Fase 2 (`modules/realtime`): valida, grava em `PlayerState.media` no Redis e transmite `player:media`. Na Fase 3, a Voz e o Vídeo só chamam `setMediaState` no cliente.
+4. **`office:join` num socket que já está em outro escritório.** O servidor faz antes o `office:leave` do anterior (sai da sala `office:{id}` e os outros de lá recebem `player:left`) e então segue com o join.
 
 ## 13. Fluxos
 

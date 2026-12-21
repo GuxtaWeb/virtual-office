@@ -22,7 +22,9 @@ export interface MediaTokenResponse {
 
 /** Nome da sala LiveKit: `office:{id}:open` ou `office:{id}:zone:{zoneId}`. */
 export function mediaRoomName(officeId: string, room: MediaRoom): string {
-  return room.type === 'open' ? `office:${officeId}:open` : `office:${officeId}:zone:${room.zoneId}`;
+  return room.type === 'open'
+    ? `office:${officeId}:open`
+    : `office:${officeId}:zone:${room.zoneId}`;
 }
 
 export const mediaStateSchema = z.object({

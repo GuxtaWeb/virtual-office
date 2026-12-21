@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "npm@11.21.3",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.7"
   },
   "workspaces": [
     "packages/*",

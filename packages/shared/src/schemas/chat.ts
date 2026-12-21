@@ -27,10 +27,18 @@ export const chatHistoryQuerySchema = z
   })
   .superRefine((q, ctx) => {
     if (q.channel === 'ZONE' && !q.zoneId) {
-      ctx.addIssue({ code: 'custom', path: ['zoneId'], message: 'zoneId é obrigatório no canal ZONE' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['zoneId'],
+        message: 'zoneId é obrigatório no canal ZONE',
+      });
     }
     if (q.channel === 'DM' && !q.userId) {
-      ctx.addIssue({ code: 'custom', path: ['userId'], message: 'userId é obrigatório no canal DM' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['userId'],
+        message: 'userId é obrigatório no canal DM',
+      });
     }
   });
 export type ChatHistoryQuery = z.infer<typeof chatHistoryQuerySchema>;

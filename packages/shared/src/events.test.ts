@@ -13,7 +13,9 @@ const validExamples: Record<keyof typeof clientEventSchemas, unknown> = {
 describe('clientEventSchemas', () => {
   for (const [event, schema] of Object.entries(clientEventSchemas)) {
     it(`${event} aceita um payload válido`, () => {
-      expect(schema.safeParse(validExamples[event as keyof typeof clientEventSchemas]).success).toBe(true);
+      expect(
+        schema.safeParse(validExamples[event as keyof typeof clientEventSchemas]).success,
+      ).toBe(true);
     });
 
     if (event !== 'office:leave') {
@@ -24,7 +26,11 @@ describe('clientEventSchemas', () => {
   }
 
   it('player:move rejeita coordenadas fracionárias ou negativas', () => {
-    expect(clientEventSchemas['player:move'].safeParse({ to: { x: 1.5, y: 0 } }).success).toBe(false);
-    expect(clientEventSchemas['player:move'].safeParse({ to: { x: -1, y: 0 } }).success).toBe(false);
+    expect(clientEventSchemas['player:move'].safeParse({ to: { x: 1.5, y: 0 } }).success).toBe(
+      false,
+    );
+    expect(clientEventSchemas['player:move'].safeParse({ to: { x: -1, y: 0 } }).success).toBe(
+      false,
+    );
   });
 });

@@ -29,7 +29,11 @@ export default defineConfig([
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}', 'packages/game/**/*.{ts,tsx}', 'packages/avatar/**/*.{ts,tsx}'],
+    files: [
+      'apps/web/**/*.{ts,tsx}',
+      'packages/game/**/*.{ts,tsx}',
+      'packages/avatar/**/*.{ts,tsx}',
+    ],
     extends: [reactHooks.configs.flat.recommended],
   },
   {

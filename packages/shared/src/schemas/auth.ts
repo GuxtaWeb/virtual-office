@@ -2,8 +2,15 @@ import { z } from 'zod';
 import type { AvatarAppearance } from '../avatar.js';
 
 /** Apara, passa para minúsculas e valida. " Ana@X.com " → "ana@x.com". */
-export const emailSchema = z.string().trim().toLowerCase().pipe(z.email('e-mail inválido').max(254));
-export const passwordSchema = z.string().min(8, 'a senha precisa de pelo menos 8 caracteres').max(128);
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email('e-mail inválido').max(254));
+export const passwordSchema = z
+  .string()
+  .min(8, 'a senha precisa de pelo menos 8 caracteres')
+  .max(128);
 export const displayNameSchema = z.string().trim().min(2).max(32);
 
 export const registerInputSchema = z.object({

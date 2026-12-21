@@ -1,12 +1,24 @@
 import { z } from 'zod';
-import { FLOOR_KINDS, FURNITURE_CATALOG, FURNITURE_KINDS, WALL_KINDS, type FurnitureKind } from './catalog.js';
+import {
+  FLOOR_KINDS,
+  FURNITURE_CATALOG,
+  FURNITURE_KINDS,
+  WALL_KINDS,
+  type FurnitureKind,
+} from './catalog.js';
 import { MAP_MAX_SIZE, MAP_MIN_SIZE } from './constants.js';
 import type { TilePos } from './iso.js';
 import type { WalkGrid } from './pathfinding.js';
 
 export const tilePosSchema = z.object({
-  x: z.int().min(0).max(MAP_MAX_SIZE - 1),
-  y: z.int().min(0).max(MAP_MAX_SIZE - 1),
+  x: z
+    .int()
+    .min(0)
+    .max(MAP_MAX_SIZE - 1),
+  y: z
+    .int()
+    .min(0)
+    .max(MAP_MAX_SIZE - 1),
 });
 
 export const furnitureInstanceSchema = z.object({
@@ -117,10 +129,18 @@ export const officeMapSchema = officeMapShape.superRefine((map, ctx) => {
   const { width, height } = map;
   const total = width * height;
   if (map.floor.length !== total) {
-    ctx.addIssue({ code: 'custom', path: ['floor'], message: `floor deve ter ${total} itens (width × height)` });
+    ctx.addIssue({
+      code: 'custom',
+      path: ['floor'],
+      message: `floor deve ter ${total} itens (width × height)`,
+    });
   }
   if (map.walls.length !== total) {
-    ctx.addIssue({ code: 'custom', path: ['walls'], message: `walls deve ter ${total} itens (width × height)` });
+    ctx.addIssue({
+      code: 'custom',
+      path: ['walls'],
+      message: `walls deve ter ${total} itens (width × height)`,
+    });
   }
   if (map.floor.length !== total || map.walls.length !== total) return;
 
@@ -129,16 +149,28 @@ export const officeMapSchema = officeMapShape.superRefine((map, ctx) => {
   const furnitureIds = new Set<string>();
   map.furniture.forEach((f, i) => {
     if (furnitureIds.has(f.id)) {
-      ctx.addIssue({ code: 'custom', path: ['furniture', i, 'id'], message: `id de móvel repetido: ${f.id}` });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['furniture', i, 'id'],
+        message: `id de móvel repetido: ${f.id}`,
+      });
     }
     furnitureIds.add(f.id);
     for (const t of furnitureFootprint(f)) {
       if (!inBounds(t)) {
-        ctx.addIssue({ code: 'custom', path: ['furniture', i], message: `móvel ${f.id} sai do mapa` });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['furniture', i],
+          message: `móvel ${f.id} sai do mapa`,
+        });
         break;
       }
       if (map.floor[t.y * width + t.x] == null) {
-        ctx.addIssue({ code: 'custom', path: ['furniture', i], message: `móvel ${f.id} fora do piso` });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['furniture', i],
+          message: `móvel ${f.id} fora do piso`,
+        });
         break;
       }
     }
@@ -148,7 +180,11 @@ export const officeMapSchema = officeMapShape.superRefine((map, ctx) => {
   const owner = new Int32Array(total).fill(-1);
   map.zones.forEach((zone, zi) => {
     if (zoneIds.has(zone.id)) {
-      ctx.addIssue({ code: 'custom', path: ['zones', zi, 'id'], message: `id de zona repetido: ${zone.id}` });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['zones', zi, 'id'],
+        message: `id de zona repetido: ${zone.id}`,
+      });
     }
     zoneIds.add(zone.id);
     zone.tiles.forEach((t, ti) => {
@@ -158,10 +194,16 @@ export const officeMapSchema = officeMapShape.superRefine((map, ctx) => {
         return;
       }
       if (map.floor[t] == null || map.walls[t] != null) {
-        ctx.addIssue({ code: 'custom', path, message: `zona ${zone.id}: tile ${t} precisa de piso e não pode ser parede` });
+        ctx.addIssue({
+          code: 'custom',
+          path,
+          message: `zona ${zone.id}: tile ${t} precisa de piso e não pode ser parede`,
+        });
       }
       const previous = owner[t]!;
-      if (previous !== -1 && previous !== zi) {
+      if (previous === zi) {
+        ctx.addIssue({ code: 'custom', path, message: `zona ${zone.id}: tile ${t} repetido` });
+      } else if (previous !== -1) {
         ctx.addIssue({
           code: 'custom',
           path,
@@ -176,6 +218,10 @@ export const officeMapSchema = officeMapShape.superRefine((map, ctx) => {
   if (!inBounds(map.spawn)) {
     ctx.addIssue({ code: 'custom', path: ['spawn'], message: 'spawn fora do mapa' });
   } else if (buildWalkGrid(map).walkable[tileIndex(map, map.spawn)] !== 1) {
-    ctx.addIssue({ code: 'custom', path: ['spawn'], message: 'spawn precisa ser um tile caminhável' });
+    ctx.addIssue({
+      code: 'custom',
+      path: ['spawn'],
+      message: 'spawn precisa ser um tile caminhável',
+    });
   }
 });
