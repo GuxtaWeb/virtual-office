@@ -8,14 +8,12 @@ import { AuthCoreModule } from '../../common/auth/auth-core.module.js';
 import { TokenService, type AuthUser } from '../../common/auth/token.service.js';
 import { RealtimeEmitter } from '../../common/realtime/realtime-emitter.service.js';
 import { ConfigModule } from '../../config/config.module.js';
-import { loadEnv } from '../../config/env.js';
-import { loadRootEnvFile } from '../../config/load-env.js';
+import { loadIntegrationEnv } from '../../testing/integration-env.js';
 import { RedisModule } from '../redis/redis.module.js';
 import { AppIoAdapter } from './app-io.adapter.js';
 
-// Redis real: variáveis do ambiente ou do .env da raiz (veja .env.example).
-loadRootEnvFile();
-const env = loadEnv();
+// Redis real (REDIS_URL_TEST ou REDIS_URL; veja .env.example).
+const env = loadIntegrationEnv();
 
 @WebSocketGateway()
 class ProbeGateway {}

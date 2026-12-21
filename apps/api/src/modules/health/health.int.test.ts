@@ -5,12 +5,11 @@ import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module.js';
 import { configureApp } from '../../app.setup.js';
-import { loadEnv, type Env } from '../../config/env.js';
-import { loadRootEnvFile } from '../../config/load-env.js';
+import type { Env } from '../../config/env.js';
+import { loadIntegrationEnv } from '../../testing/integration-env.js';
 
-// Postgres e Redis reais: variáveis do ambiente ou do .env da raiz (veja .env.example).
-loadRootEnvFile();
-const env = loadEnv();
+// Postgres e Redis reais, sempre no banco de teste (DATABASE_URL_TEST; veja .env.example).
+const env = loadIntegrationEnv();
 
 async function startApp(overrides: Partial<Env> = {}): Promise<NestExpressApplication> {
   const appEnv: Env = { ...env, ...overrides };
