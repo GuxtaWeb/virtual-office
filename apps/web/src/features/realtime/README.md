@@ -22,6 +22,11 @@ Como a sessão funciona:
 - **Queda:** status `reconnecting` (ou `connecting`, antes do primeiro join); o Socket.IO reconecta sozinho, e
   um desligamento pelo servidor pede `socket.connect()`. Depois de `session:replaced` o status fica `replaced`
   e não há reconexão.
+- **Removido do escritório** (`office:removed`): status `error` com "Você não faz mais parte deste escritório.",
+  sem snapshot nem jogadores (o jogo, a voz e o chat param). O socket é desligado pelo cliente, e nem a volta da
+  conexão nem um ack atrasado do join mudam isso.
+- **Mapa** (`office:map-updated`): `mapVersion` só cresce; uma versão igual ou mais antiga que a do snapshot é
+  ignorada. `selfZoneId` é recalculado na hora, então a voz segue a sala nova mesmo de quem está parado.
 - **Token:** a cada 10 s confere o `exp` do access token e renova quando falta menos de 1 min
   (docs/EVENTS.md §12). Renovação que diz que a sessão acabou → `expireSession()`. O refresh no
   `connect_error UNAUTHORIZED` é do `connectOfficeSocket` (`lib/socket.ts`).

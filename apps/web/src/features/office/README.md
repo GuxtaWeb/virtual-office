@@ -11,7 +11,7 @@
 
 Decisões:
 
-- O `OfficeStage` só aparece depois do primeiro snapshot e some no status `replaced`. Reconectando, o jogo
+- O `OfficeStage` só aparece depois do primeiro snapshot e some nos status `replaced` e `error`. Reconectando, o jogo
   continua na tela com o aviso "Reconectando…".
 - Jogadores: só o que mudou vai ao jogo (`upsertPlayer` para quem entra ou muda de nome, `setPlayerMove`,
   `setPlayerSheet`, `setPlayerConnected`, `removePlayer`). Uma spritesheet (`renderAvatarSheet`) por aparência.

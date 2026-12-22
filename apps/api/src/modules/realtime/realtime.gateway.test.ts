@@ -5,11 +5,16 @@ import {
   MEDIA_OFF,
   MS_PER_TILE,
   RATE_LIMITS,
+  buildWalkGrid,
   createDefaultOfficeMap,
   finalTile,
+  idleMove,
+  isWalkable,
   moveDurationMs,
+  officeMapSchema,
   randomAvatar,
   sampleMove,
+  tileIndex,
   type Ack,
   type MoveState,
   type OfficeMapData,
@@ -24,6 +29,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TokenService } from '../../common/auth/token.service.js';
 import { CoreModule } from '../../common/core.module.js';
 import { DomainEvents } from '../../common/events/domain-events.js';
+import { RealtimeEmitter } from '../../common/realtime/realtime-emitter.service.js';
 import { ConfigModule } from '../../config/config.module.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AppIoAdapter } from '../../infra/socket/app-io.adapter.js';
@@ -51,13 +57,42 @@ class FakePrisma {
   readonly offices = new Map<string, { name: string; version: number; map: OfficeMapData }>();
   readonly users = new Map<string, { displayName: string; avatar: unknown }>();
   readonly members = new Map<string, OfficeRole>();
+  /** Versões antigas do mapa: cada uma salva é imutável, como no banco. */
+  private readonly savedMaps = new Map<string, OfficeMapData>();
+  /**
+   * Roda uma vez, entre a próxima leitura (versão do mapa ou papel) e a entrega do que foi lido:
+   * é onde os testes de corrida mudam o banco.
+   */
+  readonly afterRead: { mapVersion?: () => Promise<void>; role?: () => Promise<void> } = {};
+
+  private async pass(read: 'mapVersion' | 'role'): Promise<void> {
+    const hook = this.afterRead[read];
+    delete this.afterRead[read];
+    await hook?.();
+  }
 
   readonly office = {
-    findUnique: async ({ where }: { where: { id: string } }) => {
+    findUnique: async ({
+      where,
+      select,
+    }: {
+      where: { id: string };
+      select: { currentMapVersion?: boolean };
+    }) => {
       const office = this.offices.get(where.id);
-      return office ? { name: office.name, currentMapVersion: office.version } : null;
+      const row = office ? { name: office.name, currentMapVersion: office.version } : null;
+      if (select.currentMapVersion) await this.pass('mapVersion');
+      return row;
     },
   };
+
+  /** Grava uma versão nova do mapa e a torna a atual; devolve o número dela. */
+  saveMap(officeId: string, map: OfficeMapData): number {
+    const office = this.offices.get(officeId)!;
+    this.savedMaps.set(`${officeId}|${office.version}`, office.map);
+    this.offices.set(officeId, { ...office, version: office.version + 1, map });
+    return office.version + 1;
+  }
 
   readonly officeMap = {
     findUnique: async ({
@@ -65,10 +100,11 @@ class FakePrisma {
     }: {
       where: { officeId_version: { officeId: string; version: number } };
     }) => {
-      const office = this.offices.get(where.officeId_version.officeId);
-      return office && office.version === where.officeId_version.version
-        ? { data: office.map }
-        : null;
+      const { officeId, version } = where.officeId_version;
+      const office = this.offices.get(officeId);
+      if (office?.version === version) return { data: office.map };
+      const saved = this.savedMaps.get(`${officeId}|${version}`);
+      return saved ? { data: saved } : null;
     },
   };
 
@@ -81,6 +117,7 @@ class FakePrisma {
       const role = this.members.get(
         `${where.officeId_userId.officeId}|${where.officeId_userId.userId}`,
       );
+      await this.pass('role');
       return role ? { role } : null;
     },
     findMany: async ({ where }: { where: { userId: string } }) =>
@@ -147,9 +184,10 @@ interface Harness {
 
 const clients: ClientSocket[] = [];
 let harness: Harness | null = null;
+/** Outras instâncias da API abertas pelo teste. */
+const peers: INestApplication[] = [];
 
 async function startHarness(options: Partial<RealtimeOptions> = {}): Promise<Harness> {
-  const env = testEnv();
   const map = createDefaultOfficeMap();
   const prisma = new FakePrisma();
   prisma.offices.set(OFFICE, { name: 'Escritório Demo', version: 1, map });
@@ -161,7 +199,33 @@ async function startHarness(options: Partial<RealtimeOptions> = {}): Promise<Har
   prisma.addUser('estranho', 'Estranho', {});
   const clock = new TestClock();
   const store = new MemoryRealtimeStore(clock.now);
+  const app = await startApp(prisma, store, clock, options);
+  harness = {
+    app,
+    url: await app.getUrl(),
+    prisma,
+    store,
+    tokens: app.get(TokenService),
+    map,
+    clock,
+  };
+  return harness;
+}
 
+/** Outra instância da API com o mesmo banco e a mesma presença (sem trocar eventos com a primeira). */
+async function startPeer(h: Harness): Promise<INestApplication> {
+  const app = await startApp(h.prisma, h.store, h.clock);
+  peers.push(app);
+  return app;
+}
+
+async function startApp(
+  prisma: FakePrisma,
+  store: MemoryRealtimeStore,
+  clock: TestClock,
+  options: Partial<RealtimeOptions> = {},
+): Promise<INestApplication> {
+  const env = testEnv();
   const moduleRef = await Test.createTestingModule({
     imports: [ConfigModule.forRoot(env), FakePrismaModule.with(prisma), CoreModule, RealtimeModule],
   })
@@ -175,20 +239,12 @@ async function startHarness(options: Partial<RealtimeOptions> = {}): Promise<Har
   const app = moduleRef.createNestApplication({ logger: false });
   app.useWebSocketAdapter(new AppIoAdapter(app, { redisAdapter: false }));
   await app.listen(0, '127.0.0.1');
-  harness = {
-    app,
-    url: await app.getUrl(),
-    prisma,
-    store,
-    tokens: app.get(TokenService),
-    map,
-    clock,
-  };
-  return harness;
+  return app;
 }
 
 afterEach(async () => {
   for (const client of clients.splice(0)) client.disconnect();
+  await Promise.all(peers.splice(0).map((app) => app.close()));
   await harness?.app.close();
   harness = null;
 });
@@ -978,5 +1034,429 @@ describe('queda do socket e reconexão', () => {
     const raw = await h.store.hget(realtimeKeys.presence(OFFICE), 'ana');
     expect(raw).not.toBeNull();
     expect(JSON.parse(raw!)).toMatchObject({ disconnectedAt: expect.any(Number) });
+  });
+});
+
+// ---------------------------------------------------------------- F4-MP-01
+
+/** Cópia do mapa com paredes nos tiles pedidos (que saem das zonas) e outras mudanças. */
+function editMap(
+  map: OfficeMapData,
+  { walls = [], ...rest }: { walls?: TilePos[] } & Partial<Omit<OfficeMapData, 'walls'>>,
+): OfficeMapData {
+  const next: OfficeMapData = { ...structuredClone(map), ...rest };
+  const closed = new Set(walls.map((tile) => tileIndex(map, tile)));
+  for (const index of closed) next.walls[index] = 'plaster';
+  next.zones = next.zones.map((zone) => ({
+    ...zone,
+    tiles: zone.tiles.filter((index) => !closed.has(index)),
+  }));
+  return officeMapSchema.parse(next);
+}
+
+/** Salva o mapa e publica o evento, como o `PUT /offices/:id/map`. */
+async function saveMap(
+  h: Harness,
+  map: OfficeMapData,
+  app: INestApplication = h.app,
+): Promise<void> {
+  const mapVersion = h.prisma.saveMap(OFFICE, map);
+  await app.get(DomainEvents).emit('office.map-updated', { officeId: OFFICE, mapVersion });
+}
+
+/** Nada do que falta do caminho atravessa uma parede ou um móvel do mapa. */
+function expectWalkable(map: OfficeMapData, move: MoveState | undefined, now: number): void {
+  expect(move).toBeDefined();
+  const grid = buildWalkGrid(map);
+  const done = Math.max(0, Math.floor((now - move!.startedAt) / MS_PER_TILE));
+  const rest = [...move!.path.slice(done), finalTile(move!)];
+  expect(rest.filter((tile) => !isWalkable(grid, tile))).toEqual([]);
+}
+
+/** A coluna 20 inteira, da área de trabalho à recepção: separa o spawn do resto do escritório. */
+const COLUMN_20: TilePos[] = Array.from({ length: 23 }, (_, i) => ({ x: 20, y: i + 1 }));
+
+describe('office.map-updated', () => {
+  it('o mapa chega antes dos player:moved, e só se mexe quem ficou em lugar impossível', async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    const dani = await connect(h, 'dani');
+    await join(dani);
+    await walk(h, ana, { x: 22, y: 20 });
+    // Dani está sentada no sofá que vai sumir.
+    await walk(h, dani, { x: 18, y: 21 });
+    const { move: walking } = await ok<{ move: MoveState }>(bruno, 'player:move', {
+      to: { x: 22, y: 20 },
+    });
+    h.clock.advance(MS_PER_TILE * 1.5);
+    const seated = await moveOf(h, 'dani');
+
+    const events: string[] = [];
+    const moves = record(dani, 'player:moved');
+    dani.on('office:map-updated', (e) => events.push(`mapa ${e.mapVersion}`));
+    dani.on('player:moved', (e) => events.push(`anda ${e.userId}`));
+    const toBruno = next(bruno, 'player:moved', (e) => e.userId === 'bruno');
+    const toAna = next(ana, 'office:map-updated');
+
+    const map = editMap(h.map, {
+      walls: [
+        { x: 22, y: 20 },
+        { x: 25, y: 20 },
+      ],
+      furniture: h.map.furniture.filter((f) => !(f.kind === 'sofa' && f.x === 18)),
+    });
+    await saveMap(h, map);
+
+    await expect(toAna).resolves.toEqual({ mapVersion: 2, map });
+    // Quem anda também recebe: não foi ele que pediu.
+    await expect(toBruno).resolves.toEqual({ userId: 'bruno', move: await moveOf(h, 'bruno') });
+    await sleep(50);
+    expect(events[0]).toBe('mapa 2');
+    expect(events.slice(1).sort()).toEqual(['anda ana', 'anda bruno']);
+    expect(moves.find((e) => e.userId === 'ana')?.move).toEqual(
+      idleMove({ x: 23, y: 20 }, h.clock.now(), 'NW'),
+    );
+    // Bruno segue sem salto até o último tile bom.
+    const brunoMove = (await moveOf(h, 'bruno'))!;
+    expect(sampleMove(brunoMove, h.clock.now())).toEqual(sampleMove(walking, h.clock.now()));
+    expect(finalTile(brunoMove)).toEqual({ x: 26, y: 20 });
+    expect(await moveOf(h, 'dani')).toEqual(seated);
+  });
+
+  it('player:move que leu o mapa antigo enquanto o novo era salvo não atravessa a parede', async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const map = editMap(h.map, { walls: COLUMN_20 });
+    let saved: Promise<void> | undefined;
+    h.prisma.afterRead.mapVersion = async () => {
+      saved = saveMap(h, map);
+      await sleep(30);
+    };
+    await ack(ana, 'player:move', { to: { x: 13, y: 20 } });
+    await saved;
+    expectWalkable(map, await moveOf(h, 'ana'), h.clock.now());
+  });
+
+  it('o mesmo com o mapa salvo por outra instância: o ack e os outros já têm o caminho certo', async () => {
+    const h = await startHarness();
+    const peer = await startPeer(h);
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    const moved = record(bruno, 'player:moved');
+    const map = editMap(h.map, { walls: COLUMN_20 });
+    h.prisma.afterRead.mapVersion = () => saveMap(h, map, peer);
+
+    const { move } = await ok<{ move: MoveState }>(ana, 'player:move', { to: { x: 13, y: 20 } });
+    expectWalkable(map, move, h.clock.now());
+    expect(await moveOf(h, 'ana')).toEqual(move);
+    await sleep(50);
+    expect(moved.at(-1)).toEqual({ userId: 'ana', move });
+  });
+
+  it('dois mapas seguidos: vale o mais novo, mesmo se o primeiro ainda recolocava gente', async () => {
+    const h = await startHarness();
+    const peer = await startPeer(h);
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    await walk(h, ana, { x: 22, y: 20 });
+    // O segundo mapa libera o lugar da Ana e fecha justamente o tile para onde o primeiro a manda.
+    const first = editMap(h.map, { walls: [{ x: 22, y: 20 }] });
+    const second = editMap(h.map, { walls: [{ x: 23, y: 20 }] });
+    h.prisma.afterRead.mapVersion = () => saveMap(h, second, peer);
+    const versions = record(ana, 'office:map-updated');
+
+    await saveMap(h, first);
+    expectWalkable(second, await moveOf(h, 'ana'), h.clock.now());
+    await sleep(50);
+    expect(versions.at(-1)).toEqual({ mapVersion: 3, map: second });
+  });
+
+  it('dois eventos ao mesmo tempo na mesma instância: a versão nunca volta', async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    await walk(h, ana, { x: 22, y: 20 });
+    const versions = record(ana, 'office:map-updated');
+    const second = editMap(h.map, { walls: [{ x: 23, y: 20 }] });
+    let later: Promise<void> | undefined;
+    h.prisma.afterRead.mapVersion = async () => {
+      later = saveMap(h, second);
+      await sleep(30);
+    };
+    await saveMap(h, editMap(h.map, { walls: [{ x: 22, y: 20 }] }));
+    await later;
+    await sleep(50);
+    const seen = versions.map((e) => e.mapVersion);
+    expect(seen).toEqual([...seen].sort());
+    expect(seen.at(-1)).toBe(3);
+    expectWalkable(second, await moveOf(h, 'ana'), h.clock.now());
+  });
+
+  it('quem está na tolerância de reconexão também é recolocado, e volta no lugar novo', async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    await walk(h, bruno, { x: 22, y: 20 });
+    bruno.disconnect();
+    await sleep(60);
+
+    const moved = next(ana, 'player:moved');
+    const map = editMap(h.map, { walls: [{ x: 22, y: 20 }] });
+    await saveMap(h, map);
+    await expect(moved).resolves.toMatchObject({ userId: 'bruno' });
+
+    const again = await join(await connect(h, 'bruno'));
+    expect(again).toMatchObject({ mapVersion: 2, map });
+    const self = again.players.find((p) => p.userId === 'bruno');
+    expect(self?.move.from).toEqual({ x: 23, y: 20 });
+  });
+
+  it('entrar enquanto o mapa é salvo: o snapshot já traz o mapa novo e um lugar que existe', async () => {
+    const h = await startHarness();
+    const peer = await startPeer(h);
+    h.clock.freeze();
+    const spawn = { x: 20, y: 22 };
+    const map = editMap(h.map, { walls: [h.map.spawn], spawn });
+    h.prisma.afterRead.mapVersion = () => saveMap(h, map, peer);
+    const snapshot = await join(await connect(h, 'ana'));
+    expect(snapshot).toMatchObject({ mapVersion: 2, map });
+    expectWalkable(map, snapshot.players[0]?.move, h.clock.now());
+    expect(await moveOf(h, 'ana')).toEqual(snapshot.players[0]?.move);
+  });
+
+  it.each([
+    ['apagada', (zones: OfficeMapData['zones']) => zones.filter((z) => z.id !== 'meeting-a')],
+    [
+      'que virou aberta',
+      (zones: OfficeMapData['zones']) =>
+        zones.map((z) => (z.id === 'meeting-a' ? { ...z, kind: 'OPEN' as const } : z)),
+    ],
+  ])('a tranca da sala %s cai, com byUserId null', async (_, change) => {
+    const h = await startHarness({ sweepIntervalMs: 60_000 });
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    await walk(h, ana, { x: 24, y: 4 });
+    await lockAndWait(ana, { zoneId: 'meeting-a', locked: true }, bruno);
+
+    // Salvar sem mexer na sala não solta a tranca de quem está dentro.
+    const unlocked = record(bruno, 'zone:locked');
+    await saveMap(h, editMap(h.map, { walls: [{ x: 5, y: 22 }] }));
+    await sleep(50);
+    expect(unlocked).toEqual([]);
+
+    await saveMap(h, editMap(h.map, { zones: change(h.map.zones) }));
+    await sleep(50);
+    expect(unlocked).toEqual([{ zoneId: 'meeting-a', locked: false, byUserId: null }]);
+    expect(await h.app.get(ZoneLockService).list(OFFICE)).toEqual(new Map());
+  });
+});
+
+/** Apaga o vínculo e publica o evento, como o `DELETE /offices/:id/members/:userId`. */
+async function removeMember(
+  h: Harness,
+  userId: string,
+  app: INestApplication = h.app,
+): Promise<void> {
+  h.prisma.members.delete(`${OFFICE}|${userId}`);
+  await app.get(DomainEvents).emit('office.member-removed', { officeId: OFFICE, userId });
+}
+
+describe('office.member-removed', () => {
+  it('sai na hora: office:removed só para a pessoa, player:left para os outros, e não volta', async () => {
+    const h = await startHarness();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    const elsewhere = await connect(h, 'bruno');
+    await join(elsewhere, OTHER_OFFICE);
+    const seen: string[] = [];
+    ana.on('office:removed', () => seen.push('ana'));
+    elsewhere.on('office:removed', () => seen.push('outra aba'));
+    const left = next(ana, 'player:left');
+    const removed = next(bruno, 'office:removed');
+
+    await removeMember(h, 'bruno');
+    await expect(left).resolves.toEqual({ userId: 'bruno' });
+    await expect(removed).resolves.toEqual({});
+    expect(ids(await h.app.get(PresenceReader).listPlayers(OFFICE))).toEqual(['ana']);
+
+    // A conexão continua, mas este socket não faz nem ouve mais nada do escritório.
+    const heard = record(bruno, 'player:media');
+    await ok(ana, 'media:state', { mic: true, camera: false, screen: false });
+    for (const [event, payload] of [
+      ['player:move', { to: { x: 26, y: 20 } }],
+      ['zone:lock', { zoneId: 'meeting-a', locked: true }],
+      ['media:state', { mic: true, camera: false, screen: false }],
+    ] as const) {
+      await expect(ack(bruno, event, payload)).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'NOT_IN_OFFICE' },
+      });
+    }
+    expect(heard).toEqual([]);
+    expect(bruno.connected).toBe(true);
+    const [server] = await h.app.get(RealtimeEmitter).toUser('bruno').fetchSockets();
+    expect([server?.data.officeId, seen]).toEqual([null, []]);
+
+    await expect(ack(bruno, 'office:join', { officeId: OFFICE })).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    await expect(ok(elsewhere, 'player:move', { to: { x: 26, y: 20 } })).resolves.toBeDefined();
+  });
+
+  it('quem só está na tolerância some do mesmo jeito, e a tranca da sala que esvaziou cai', async () => {
+    const h = await startHarness({ sweepIntervalMs: 60_000 });
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    await walk(h, bruno, { x: 24, y: 4 });
+    await lockAndWait(bruno, { zoneId: 'meeting-a', locked: true }, ana);
+    bruno.disconnect();
+    await sleep(60);
+
+    const left = next(ana, 'player:left');
+    const released = next(ana, 'zone:locked');
+    await removeMember(h, 'bruno');
+    await expect(left).resolves.toEqual({ userId: 'bruno' });
+    await expect(released).resolves.toEqual({ zoneId: 'meeting-a', locked: false, byUserId: null });
+  });
+
+  it('entrar e ser removido ao mesmo tempo não deixa a pessoa dentro', async () => {
+    const h = await startHarness();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const joined = record(ana, 'player:joined');
+    const bruno = await connect(h, 'bruno');
+    // O papel já foi lido (membro); a remoção acontece inteira antes de a presença ser gravada.
+    h.prisma.afterRead.role = () => removeMember(h, 'bruno');
+    await expect(ack(bruno, 'office:join', { officeId: OFFICE })).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    expect(ids(await h.app.get(PresenceReader).listPlayers(OFFICE))).toEqual(['ana']);
+    await expect(ack(bruno, 'player:move', { to: { x: 26, y: 20 } })).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_IN_OFFICE' },
+    });
+    await sleep(50);
+    expect(joined).toEqual([]);
+  });
+
+  it('sair no meio do office:join não deixa uma presença sem dono', async () => {
+    const h = await startHarness();
+    const bruno = await connect(h, 'bruno');
+    let left: Promise<unknown> | undefined;
+    h.prisma.afterRead.mapVersion = async () => {
+      left = ok(bruno, 'office:leave', {});
+      await sleep(30);
+    };
+    await expect(ack(bruno, 'office:join', { officeId: OFFICE })).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_IN_OFFICE' },
+    });
+    await left;
+    expect(await h.app.get(PresenceReader).listPlayers(OFFICE)).toEqual([]);
+  });
+
+  it('removido enquanto abre outra aba: a aba que estava dentro também recebe o aviso', async () => {
+    const h = await startHarness();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const first = await connect(h, 'bruno');
+    await join(first);
+    const removed = next(first, 'office:removed');
+    const left = next(ana, 'player:left');
+    let done: Promise<void> | undefined;
+    h.prisma.afterRead.mapVersion = async () => {
+      // Já na fila do jogador: o evento só é tratado depois que o join termina.
+      done = removeMember(h, 'bruno');
+    };
+    const second = await connect(h, 'bruno');
+    await expect(ack(second, 'office:join', { officeId: OFFICE })).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    await done;
+    await expect(removed).resolves.toEqual({});
+    await expect(left).resolves.toEqual({ userId: 'bruno' });
+    expect(ids(await h.app.get(PresenceReader).listPlayers(OFFICE))).toEqual(['ana']);
+  });
+});
+
+/** Troca o papel e publica o evento, como o `PATCH /offices/:id/members/:userId`. */
+async function setRole(h: Harness, userId: string, role: OfficeRole): Promise<void> {
+  h.prisma.members.set(`${OFFICE}|${userId}`, role);
+  await h.app.get(DomainEvents).emit('office.member-updated', { officeId: OFFICE, userId, role });
+}
+
+describe('office.member-updated', () => {
+  it('troca o papel na hora: todos recebem player:updated, e a tranca passa a valer para ele', async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const carla = await connect(h, 'carla'); // ADMIN
+    await join(carla);
+    await walk(h, ana, { x: 24, y: 4 });
+    await lockAndWait(ana, { zoneId: 'meeting-a', locked: true }, carla);
+
+    const toAna = next(ana, 'player:updated');
+    const toCarla = next(carla, 'player:updated');
+    await setRole(h, 'carla', 'MEMBER');
+    const updated = {
+      userId: 'carla',
+      displayName: 'Carla',
+      avatar: DEFAULT_AVATAR,
+      role: 'MEMBER',
+    };
+    await expect(toAna).resolves.toEqual(updated);
+    await expect(toCarla).resolves.toEqual(updated);
+    const inside = { to: { x: 25, y: 5 } };
+    await expect(ack(carla, 'player:move', inside)).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'ZONE_LOCKED' },
+    });
+
+    await setRole(h, 'carla', 'ADMIN');
+    await expect(ok(carla, 'player:move', inside)).resolves.toBeDefined();
+  });
+
+  it('quem não está no escritório não gera evento nem presença', async () => {
+    const h = await startHarness();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const seen = record(ana, 'player:updated');
+    await setRole(h, 'dani', 'ADMIN');
+    await sleep(50);
+    expect(seen).toEqual([]);
+    expect(ids(await h.app.get(PresenceReader).listPlayers(OFFICE))).toEqual(['ana']);
+  });
+
+  it('papel trocado durante o office:join: a pessoa entra com o papel novo', async () => {
+    const h = await startHarness();
+    h.prisma.afterRead.role = () => setRole(h, 'bruno', 'ADMIN');
+    const snapshot = await join(await connect(h, 'bruno'));
+    expect(snapshot.players[0]?.role).toBe('ADMIN');
   });
 });
