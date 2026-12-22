@@ -35,6 +35,7 @@ import {
   REALTIME_CLOCK,
   REALTIME_OPTIONS,
   REALTIME_STORE,
+  realtimeKeys,
   type RealtimeOptions,
 } from './realtime.constants.js';
 import { RealtimeModule } from './realtime.module.js';
@@ -410,19 +411,6 @@ describe('office:leave', () => {
     expect(ids(await h.app.get(PresenceReader).listPlayers(OFFICE))).toEqual(['ana']);
     // Sair de novo (ou sem ter entrado) não é erro.
     await expect(ack(bruno, 'office:leave', {})).resolves.toEqual({ ok: true, data: null });
-  });
-
-  it('a queda do socket tira o jogador do escritório', async () => {
-    const h = harness!;
-    const ana = await connect(h, 'ana');
-    await join(ana);
-    const bruno = await connect(h, 'bruno');
-    await join(bruno);
-
-    const left = next(ana, 'player:left');
-    bruno.disconnect();
-    await expect(left).resolves.toEqual({ userId: 'bruno' });
-    expect(ids(await h.app.get(PresenceReader).listPlayers(OFFICE))).toEqual(['ana']);
   });
 
   it('depois de sair, o socket não recebe mais os eventos do escritório', async () => {
@@ -819,5 +807,141 @@ describe('zone:lock e salas trancadas', () => {
     const released = next(bruno, 'zone:locked');
     await expect(ok(bruno, 'player:move', { to: { x: 25, y: 2 } })).resolves.toBeDefined();
     await expect(released).resolves.toEqual({ zoneId: 'meeting-a', locked: false, byUserId: null });
+  });
+});
+
+// ---------------------------------------------------------------- F2-MP-03
+
+describe('queda do socket e reconexão', () => {
+  const GRACE = DEFAULT_REALTIME_OPTIONS.graceMs;
+  const OFFLINE = DEFAULT_REALTIME_OPTIONS.offlineDelayMs;
+
+  /** Derruba o socket e espera o servidor registrar a queda. */
+  async function drop(client: ClientSocket): Promise<void> {
+    client.disconnect();
+    await sleep(60);
+  }
+
+  it(`volta em menos de ${GRACE / 1000} s: player:presence false e true, nunca player:left`, async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    const before = await join(bruno);
+    const left = record(ana, 'player:left');
+    const presence = record(ana, 'player:presence');
+
+    await drop(bruno);
+    h.clock.advance(OFFLINE - 100);
+    await sleep(100);
+    expect(presence).toEqual([]); // ainda dentro dos 3 s: ninguém vê nada
+
+    const offline = next(ana, 'player:presence');
+    h.clock.advance(200);
+    await expect(offline).resolves.toEqual({ userId: 'bruno', connected: false });
+    const reader = h.app.get(PresenceReader);
+    expect(await reader.getPlayer(OFFICE, 'bruno')).toMatchObject({ connected: false });
+
+    h.clock.advance(GRACE - OFFLINE - 1_000); // 29 s depois da queda
+    await sleep(100);
+    const online = next(ana, 'player:presence');
+    const again = await join(await connect(h, 'bruno'));
+    await expect(online).resolves.toEqual({ userId: 'bruno', connected: true });
+
+    const self = again.players.find((p) => p.userId === 'bruno');
+    expect(self).toMatchObject({ connected: true });
+    expect(self?.move).toEqual(before.players.find((p) => p.userId === 'bruno')?.move);
+    expect(ids(again.players)).toEqual(['ana', 'bruno']);
+    h.clock.advance(GRACE);
+    await sleep(100);
+    expect(left).toEqual([]);
+  });
+
+  it('reconexão em menos de 3 s (troca de token) não gera evento nenhum', async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    const seen: string[] = [];
+    for (const event of ['player:presence', 'player:left', 'player:joined'] as const) {
+      ana.on(event, () => seen.push(event));
+    }
+
+    await drop(bruno);
+    h.clock.advance(OFFLINE - 500);
+    await sleep(60);
+    await join(await connect(h, 'bruno'));
+    h.clock.advance(GRACE);
+    await sleep(100);
+    expect(seen).toEqual([]);
+  });
+
+  it(`sem volta em ${GRACE / 1000} s: player:left, a presença some e a tranca da sala vazia cai`, async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    await walk(h, ana, { x: 24, y: 4 });
+    const seenLock = next(bruno, 'zone:locked');
+    await ok(ana, 'zone:lock', { zoneId: 'meeting-a', locked: true });
+    await seenLock;
+
+    const events: string[] = [];
+    bruno.on('player:left', () => events.push('player:left'));
+    bruno.on('zone:locked', (e: { locked: boolean }) => events.push(`zone:locked ${e.locked}`));
+    await drop(ana);
+    h.clock.advance(GRACE - 1_000);
+    await sleep(100);
+    // Na tolerância a Ana ainda ocupa a sala.
+    expect(events).toEqual([]);
+
+    const left = next(bruno, 'player:left');
+    h.clock.advance(1_000);
+    await expect(left).resolves.toEqual({ userId: 'ana' });
+    await sleep(100);
+    expect(events).toEqual(['player:left', 'zone:locked false']);
+    expect(await h.app.get(PresenceReader).getPlayer(OFFICE, 'ana')).toBeNull();
+
+    // Voltar depois é uma entrada nova, no spawn.
+    const joined = next(bruno, 'player:joined');
+    const snapshot = await join(await connect(h, 'ana'));
+    await expect(joined).resolves.toMatchObject({ userId: 'ana' });
+    expect(snapshot.players.find((p) => p.userId === 'ana')?.move.from).toEqual(h.map.spawn);
+  });
+
+  it('presença vencida não conta na lotação', async () => {
+    // Sem varredura: o registro vencido ainda está gravado quando Carla chega.
+    const h = await startHarness({ maxPlayers: 2, sweepIntervalMs: 60_000 });
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    await drop(
+      await (async () => {
+        const bruno = await connect(h, 'bruno');
+        await join(bruno);
+        return bruno;
+      })(),
+    );
+    h.clock.advance(GRACE);
+
+    const left = next(ana, 'player:left');
+    const snapshot = await join(await connect(h, 'carla'));
+    expect(ids(snapshot.players)).toEqual(['ana', 'carla']);
+    await expect(left).resolves.toEqual({ userId: 'bruno' });
+  });
+
+  it('a API desligando põe as presenças na tolerância, sem player:left', async () => {
+    const h = await startHarness();
+    await join(await connect(h, 'ana'));
+    await h.app.close();
+    harness = null;
+    const raw = await h.store.hget(realtimeKeys.presence(OFFICE), 'ana');
+    expect(raw).not.toBeNull();
+    expect(JSON.parse(raw!)).toMatchObject({ disconnectedAt: expect.any(Number) });
   });
 });

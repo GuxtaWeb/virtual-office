@@ -2,6 +2,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  type BeforeApplicationShutdown,
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
@@ -58,7 +59,7 @@ interface SeatClaim {
  * jogador (`KeyedMutex`) e pela troca atômica do Redis (`PresenceService.update`).
  */
 @Injectable()
-export class RealtimeService implements OnModuleInit, OnModuleDestroy {
+export class RealtimeService implements OnModuleInit, OnModuleDestroy, BeforeApplicationShutdown {
   private readonly logger = new Logger(RealtimeService.name);
   private readonly mutex = new KeyedMutex();
   private readonly unsubscribe: (() => void)[] = [];
@@ -66,6 +67,9 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
   private sweepTimer: NodeJS.Timeout | null = null;
   private sweeping = false;
   private sweepFailing = false;
+  private shuttingDown = false;
+  /** Escritórios com presença na tolerância de reconexão que esta instância acompanha. */
+  private readonly watched = new Set<string>();
 
   constructor(
     private readonly presence: PresenceService,
@@ -89,6 +93,19 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy(): void {
     for (const off of this.unsubscribe.splice(0)) off();
     this.stopSweeper();
+  }
+
+  /**
+   * Antes de o Socket.IO fechar: as presenças dos sockets desta instância entram na tolerância
+   * (em vez de sumirem), para quem reconectar em outra instância ou depois do reinício não ver
+   * ninguém sair e entrar. A queda que o fechamento provoca é ignorada.
+   */
+  async beforeApplicationShutdown(): Promise<void> {
+    this.shuttingDown = true;
+    this.stopSweeper();
+    if (!this.server) return;
+    const sockets = [...this.server.sockets.sockets.values()];
+    await Promise.allSettled(sockets.map((socket) => this.markDisconnected(socket)));
   }
 
   /** O gateway entrega o servidor Socket.IO no `afterInit`; a varredura começa aqui. */
@@ -135,6 +152,9 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
       throw error;
     }
 
+    void this.detectOrphans(officeId).catch((error: unknown) =>
+      this.logError(`Falha ao procurar presenças órfãs em ${officeId}`, error),
+    );
     const lockedZoneIds = await this.releaseEmptyLocks(officeId, current.map);
     const records = await this.presence.listRecords(officeId);
     const now = this.clock.now();
@@ -162,26 +182,32 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
   ): Promise<SeatClaim> {
     const { userId } = socket.data.user;
     let previous: PresenceRecord | null = null;
-    const result = await this.presence.update(
-      officeId,
-      userId,
-      (current) => {
-        const now = this.clock.now();
-        previous = current && !isExpired(current, now, this.options.graceMs) ? current : null;
-        const player: PlayerState = previous
-          ? { ...previous.player, ...profile, role, connected: true }
-          : {
-              userId,
-              ...profile,
-              role,
-              move: idleMove(map.spawn, now),
-              connected: true,
-              media: MEDIA_OFF,
-            };
-        return { player, socketId: socket.id, disconnectedAt: null };
-      },
-      { maxPlayers: this.options.maxPlayers },
-    );
+    const claim = () =>
+      this.presence.update(
+        officeId,
+        userId,
+        (current) => {
+          const now = this.clock.now();
+          previous = current && !isExpired(current, now, this.options.graceMs) ? current : null;
+          const player: PlayerState = previous
+            ? { ...previous.player, ...profile, role, connected: true }
+            : {
+                userId,
+                ...profile,
+                role,
+                move: idleMove(map.spawn, now),
+                connected: true,
+                media: MEDIA_OFF,
+              };
+          return { player, socketId: socket.id, disconnectedAt: null };
+        },
+        { maxPlayers: this.options.maxPlayers },
+      );
+    let result = await claim();
+    if (result.outcome === 'full' && (await this.purgeExpired(officeId)) > 0) {
+      // Presenças vencidas que a varredura ainda não apagou não ocupam lugar.
+      result = await claim();
+    }
     if (result.outcome === 'full') throw new AppException('OFFICE_FULL');
     return { previous, next: result.next! };
   }
@@ -197,7 +223,11 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
       others.emit('player:joined', next.player);
       return;
     }
-    if (previous.socketId !== null && previous.socketId !== socket.id) {
+    if (
+      previous.disconnectedAt === null &&
+      previous.socketId !== null &&
+      previous.socketId !== socket.id
+    ) {
       this.replaceSocket(previous.socketId);
     }
     if (!previous.player.connected) others.emit('player:presence', { userId, connected: true });
@@ -363,11 +393,97 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
 
   // ------------------------------------------------------------------ queda do socket
 
+  /**
+   * Queda do socket (docs/EVENTS.md §7): a presença fica, com `disconnectedAt`, por
+   * `PRESENCE_GRACE_MS`. A varredura emite `player:presence false` depois de `offlineDelayMs`
+   * (uma reconexão mais rápida não aparece) e `player:left` no fim da tolerância.
+   */
   async handleDisconnect(socket: TypedSocket): Promise<void> {
+    if (this.shuttingDown) return;
     try {
-      await this.leave(socket);
+      await this.markDisconnected(socket);
     } catch (error) {
       this.logError(`Falha ao tratar a queda do socket ${socket.id}`, error);
+    }
+  }
+
+  private async markDisconnected(socket: TypedSocket): Promise<void> {
+    const officeId = socket.data.officeId;
+    if (officeId === null) return;
+    const { userId } = socket.data.user;
+    socket.data.officeId = null;
+    const result = await this.mutex.run(this.key(officeId, userId), () =>
+      this.presence.update(officeId, userId, (current) =>
+        current?.socketId === socket.id && current.disconnectedAt === null
+          ? { ...current, disconnectedAt: this.clock.now() }
+          : KEEP,
+      ),
+    );
+    if (result.outcome === 'updated') this.watched.add(officeId);
+  }
+
+  /** Passa para `connected: false` quem caiu há mais de `offlineDelayMs` e avisa a sala. */
+  private async markOffline(officeId: string, userId: string): Promise<void> {
+    const result = await this.mutex.run(this.key(officeId, userId), () =>
+      this.presence.update(officeId, userId, (current) => {
+        if (current?.disconnectedAt == null || !current.player.connected) return KEEP;
+        const now = this.clock.now();
+        if (isExpired(current, now, this.options.graceMs)) return KEEP;
+        if (now - current.disconnectedAt < this.options.offlineDelayMs) return KEEP;
+        return { ...current, player: { ...current.player, connected: false } };
+      }),
+    );
+    if (result.outcome === 'updated') {
+      this.emitter.toOffice(officeId).emit('player:presence', { userId, connected: false });
+    }
+  }
+
+  /** Apaga a presença cuja tolerância acabou. `true` se apagou (e avisou a sala). */
+  private async expire(officeId: string, userId: string): Promise<boolean> {
+    const result = await this.mutex.run(this.key(officeId, userId), () =>
+      this.presence.update(officeId, userId, (current) =>
+        current && isExpired(current, this.clock.now(), this.options.graceMs) ? null : KEEP,
+      ),
+    );
+    if (result.outcome !== 'updated') return false;
+    this.emitter.toOffice(officeId).emit('player:left', { userId });
+    return true;
+  }
+
+  /** Apaga todas as presenças vencidas do escritório; devolve quantas. */
+  private async purgeExpired(officeId: string): Promise<number> {
+    const now = this.clock.now();
+    let purged = 0;
+    for (const [userId, record] of await this.presence.listRecords(officeId)) {
+      if (isExpired(record, now, this.options.graceMs) && (await this.expire(officeId, userId))) {
+        purged++;
+      }
+    }
+    return purged;
+  }
+
+  /**
+   * Presenças "conectadas" cujo socket não existe em instância nenhuma (a API caiu sem
+   * desligar) entram na tolerância. Lê a presença antes dos sockets: quem entrou depois da
+   * leitura não é confundido com órfão (o socket entra na sala antes de gravar a presença).
+   */
+  private async detectOrphans(officeId: string): Promise<void> {
+    const records = await this.presence.listRecords(officeId);
+    const live = new Set(
+      (await this.requireServer().in(rooms.office(officeId)).fetchSockets()).map((s) => s.id),
+    );
+    for (const [userId, record] of records) {
+      if (record.disconnectedAt !== null || (record.socketId && live.has(record.socketId))) {
+        continue;
+      }
+      const result = await this.mutex.run(this.key(officeId, userId), () =>
+        this.presence.update(officeId, userId, (current) =>
+          current?.disconnectedAt === null && current.socketId === record.socketId
+            ? { ...current, disconnectedAt: this.clock.now() }
+            : KEEP,
+        ),
+      );
+      if (result.outcome === 'updated') this.watched.add(officeId);
     }
   }
 
@@ -396,8 +512,9 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
   // ------------------------------------------------------------------ varredura
 
   /**
-   * A cada `sweepIntervalMs`, revê os escritórios com sockets nesta instância: solta a tranca das
-   * salas que esvaziaram com o movimento (não existe evento de "cheguei", docs/EVENTS.md §4.3).
+   * A cada `sweepIntervalMs`, revê os escritórios com sockets nesta instância e os que têm
+   * presença na tolerância: queda (`player:presence`, `player:left`) e a tranca das salas que
+   * esvaziaram com o movimento (não existe evento de "cheguei", docs/EVENTS.md §4.3).
    */
   private startSweeper(): void {
     if (this.sweepTimer) return;
@@ -415,9 +532,9 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
     this.sweeping = true;
     let failed = false;
     try {
-      for (const officeId of this.localOfficeIds()) {
+      for (const officeId of new Set([...this.localOfficeIds(), ...this.watched])) {
         try {
-          await this.releaseEmptyLocks(officeId);
+          await this.sweepOffice(officeId);
         } catch (error) {
           failed = true;
           // Com o Redis fora, loga a primeira falha, não uma por segundo.
@@ -428,6 +545,25 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
       this.sweepFailing = failed;
       this.sweeping = false;
     }
+  }
+
+  /** Tolerância de reconexão das presenças caídas e trancas das salas que esvaziaram. */
+  private async sweepOffice(officeId: string): Promise<void> {
+    const now = this.clock.now();
+    let pending = false;
+    for (const [userId, record] of await this.presence.listRecords(officeId)) {
+      if (record.disconnectedAt === null) continue;
+      if (isExpired(record, now, this.options.graceMs)) {
+        await this.expire(officeId, userId);
+      } else {
+        pending = true;
+        if (record.player.connected && now - record.disconnectedAt >= this.options.offlineDelayMs) {
+          await this.markOffline(officeId, userId);
+        }
+      }
+    }
+    if (!pending) this.watched.delete(officeId);
+    await this.releaseEmptyLocks(officeId);
   }
 
   /** Escritórios em que algum socket desta instância entrou. */

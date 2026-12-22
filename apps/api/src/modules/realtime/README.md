@@ -66,3 +66,17 @@ Presença e movimento em tempo real (PROJECT.md §7.5; contrato em `docs/EVENTS.
 - `REALTIME_CLOCK` (padrão `Date.now()`) é o relógio de `startedAt`, da amostragem de posição, da tolerância e
   das trancas. Os testes do gateway param e adiantam esse relógio para um avatar "chegar" sem esperar 250 ms
   por passo.
+
+### Queda e reconexão (EVENTS.md §7 e §12)
+
+- Na queda, a presença fica com `disconnectedAt` (mesmo `MoveState`). A varredura emite
+  `player:presence { connected: false }` depois de `offlineDelayMs` (3 s: a reconexão da troca de token não
+  aparece) e, no fim de `graceMs` (30 s), apaga a presença, emite `player:left` e solta a tranca da sala que
+  esvaziou. Um `office:join` dentro da tolerância recupera a presença (`player:presence true` só se o `false`
+  já tinha saído).
+- A varredura cobre os escritórios com sockets desta instância e os que têm presença caída acompanhada por ela.
+  Presença vencida que a varredura ainda não apagou não ocupa lugar na lotação (o join apaga e tenta de novo).
+- **Desligamento da API** (`beforeApplicationShutdown`): as presenças dos sockets desta instância entram na
+  tolerância, em vez de sumir; quem reconectar (em outra instância ou depois do reinício) não sai e entra.
+- **Presença órfã** (a API caiu sem desligar): a cada `office:join`, presenças "conectadas" cujo socket não
+  está em instância nenhuma (`fetchSockets`) entram na tolerância.
