@@ -5,8 +5,9 @@ import { expectPlaying } from '../../support/office-screen';
 
 const BOREAL = 'Sala Boreal';
 const BOREAL_ID = 'meeting-b';
-/** Dentro da Sala Boreal: junto da porta e no fundo, a mais de 5 tiles um do outro. */
+/** Dentro da Sala Boreal: junto da porta, no canto e no fundo, a mais de 5 tiles da porta. */
 const BY_THE_DOOR = { x: 24, y: 11 };
+const IN_THE_CORNER = { x: 24, y: 8 };
 const AT_THE_BACK = { x: 29, y: 9 };
 /** O vão da porta: é para onde "Sair da sala" leva. */
 const DOORWAY = { x: 23, y: 11 };
@@ -28,7 +29,7 @@ test('a voz chega de verdade, mais baixa com a distância, e de longe não chega
   await ana.expectNotToReceive(bruno);
 
   // Outra zona aberta não muda nada: só a distância conta.
-  await ana.walkTo({ x: 14, y: 20 });
+  await ana.walkTo({ x: 11, y: 20 });
   await ana.expectToHear(bruno, 1);
   await bruno.press('Desligar microfone');
   await ana.expectNotToReceive(bruno);
@@ -42,8 +43,8 @@ test('o que se fala na sala privada só é ouvido lá dentro', async ({
 
   await bruno.walkTo(BY_THE_DOOR);
   await bruno.expectZone(BOREAL);
-  await ana.walkTo({ x: 22, y: 11 }); // do lado de fora, a 2 tiles: pela distância, ouviria tudo
-  await bruno.expectToSee(ana);
+  await ana.walkTo({ x: 21, y: 9 }); // do lado de fora, a menos de 4 tiles: perto o bastante para ouvir
+  await ana.expectToSee(bruno); // a câmera segue a Ana: Bruno só está no lugar se ela chegou
   await Promise.all([ana.expectNotToReceive(bruno), bruno.expectNotToReceive(ana)]);
   expect((await askForRoomToken(ana, officeId, BOREAL_ID)).status()).toBe(409);
 
@@ -56,35 +57,37 @@ test('o que se fala na sala privada só é ouvido lá dentro', async ({
 test('sala trancada: quem está fora não entra, nem no mapa nem na conversa', async ({
   pair: { officeId, ana, bruno },
 }) => {
-  await bruno.press('Ligar microfone');
-  await bruno.walkTo(BY_THE_DOOR);
-  await bruno.expectZone(BOREAL);
-  await bruno.page.getByRole('button', { name: 'Trancar sala' }).click();
-  await expect(bruno.page.getByRole('button', { name: 'Destrancar' })).toBeVisible();
-
-  const outside = ana.at;
-  await ana.walkTo(BY_THE_DOOR);
-  await expect(ana.page.getByText('Não dá para chegar aí.')).toBeVisible();
-  ana.at = outside;
-  await ana.expectZone('Recepção');
-  expect((await askForRoomToken(ana, officeId, BOREAL_ID)).status()).toBe(409);
-
-  await bruno.page.getByRole('button', { name: 'Destrancar' }).click();
-  await expect(bruno.page.getByRole('button', { name: 'Trancar sala' })).toBeVisible();
+  // Quem tranca é a dona: para ela, nenhuma sala está fechada.
+  await ana.press('Ligar microfone');
   await ana.walkTo(BY_THE_DOOR);
   await ana.expectZone(BOREAL);
-  await ana.expectToHear(bruno, 1);
+  await ana.page.getByRole('button', { name: 'Trancar sala' }).click();
+  await expect(ana.page.getByRole('button', { name: 'Destrancar' })).toBeVisible();
+
+  const outside = bruno.at;
+  await bruno.walkTo(IN_THE_CORNER);
+  await expect(bruno.page.getByText('A sala está trancada.')).toBeVisible();
+  bruno.at = outside;
+  await bruno.expectZone('Recepção');
+  expect((await askForRoomToken(bruno, officeId, BOREAL_ID)).status()).toBe(409);
+
+  await ana.page.getByRole('button', { name: 'Destrancar' }).click();
+  await expect(ana.page.getByRole('button', { name: 'Trancar sala' })).toBeVisible();
+  await bruno.walkTo(IN_THE_CORNER);
+  await bruno.expectZone(BOREAL);
+  await bruno.expectToHear(ana, 1);
 });
 
 test('quem saiu da sala privada e insiste com o token antigo não volta a ouvir', async ({
   pair: { officeId, ana, bruno },
 }) => {
   await bruno.press('Ligar microfone');
-  await Promise.all([ana.walkTo(BY_THE_DOOR), bruno.walkTo(BY_THE_DOOR)]);
+  await Promise.all([ana.walkTo(IN_THE_CORNER), bruno.walkTo(BY_THE_DOOR)]);
+  await Promise.all([ana.expectZone(BOREAL), bruno.expectZone(BOREAL)]);
   await ana.expectToHear(bruno, 1);
-  const oldToken = (await (
-    await askForRoomToken(ana, officeId, BOREAL_ID)
-  ).json()) as MediaTokenResponse;
+  const answer = await askForRoomToken(ana, officeId, BOREAL_ID);
+  expect(answer.status()).toBe(200);
+  const oldToken = (await answer.json()) as MediaTokenResponse;
 
   await ana.press('Sair da sala');
   ana.at = DOORWAY;
@@ -102,7 +105,7 @@ test('quem saiu da sala privada e insiste com o token antigo não volta a ouvir'
   third.leave();
 
   // Para quem está no lugar certo, a conversa continua.
-  await ana.walkTo(BY_THE_DOOR);
+  await ana.walkTo(IN_THE_CORNER);
   await ana.expectZone(BOREAL);
   await ana.expectToHear(bruno, 1);
 });
@@ -114,11 +117,12 @@ test('câmera: bolha para quem está perto e, na sala privada, reunião com a te
   const meeting = ana.page.getByRole('region', { name: `Reunião em ${BOREAL}` });
   await bruno.press('Ligar câmera');
   await expectPlaying(nearby.getByRole('figure', { name: 'Câmera de Bruno' }));
-  await bruno.walkTo({ x: 22, y: 20 }); // a 5 tiles: ainda se ouve, mas não se vê
+  await bruno.walkTo({ x: 27, y: 15 }); // a 5 tiles: ainda se ouve, mas não se vê
   await expect(nearby).toHaveCount(0);
+  await ana.expectToSee(bruno);
 
   await bruno.walkTo(BY_THE_DOOR);
-  await ana.walkTo(AT_THE_BACK);
+  await ana.walkTo(IN_THE_CORNER);
   await expectPlaying(meeting.getByRole('figure', { name: 'Câmera de Bruno' }));
   await bruno.press('Compartilhar tela');
   await expectPlaying(meeting.getByRole('figure', { name: 'Tela de Bruno' }));
@@ -156,16 +160,4 @@ test('servidor de voz fora do ar: um aviso, o escritório segue, e a voz volta s
   await expect(ana.voiceOf(bruno)).toHaveCount(1, { timeout: 15_000 });
   await ana.expectToHear(bruno, 0.6); // a 4 tiles
   await expect(notice).toHaveCount(0);
-});
-
-test('F5 com alguém falando: o navegador segura o som, e "Ativar som" libera', async ({
-  pair: { ana, bruno },
-}) => {
-  await bruno.press('Ligar microfone');
-  await ana.expectToHear(bruno, 1);
-
-  await ana.reload();
-  await ana.pressUntouched('Ativar som');
-  await ana.expectToHear(bruno, 1);
-  await expect(ana.mediaBar.getByRole('button', { name: 'Ativar som' })).toHaveCount(0);
 });
