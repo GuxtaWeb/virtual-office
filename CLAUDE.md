@@ -12,20 +12,20 @@ Escritório virtual multiplayer em pixel art isométrica, com voz por proximidad
 
 ## Comandos (raiz)
 
-| Comando                                         | O que faz                                                                                                                        |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `npm install`                                   | instala tudo (Node 26, npm 11)                                                                                                   |
-| `npm run services:up` / `npm run services:down` | sobe e derruba Postgres, Redis e LiveKit (Docker)                                                                                |
-| `npm run db:migrate`                            | aplica as migrations (`prisma migrate deploy`)                                                                                   |
-| `npm run db:seed`                               | compila o `@vo/db` e cria os usuários e o escritório de demonstração (idempotente)                                               |
-| `npm run dev`                                   | web em http://localhost:3000 e API em http://localhost:4000                                                                      |
-| `npm run build`                                 | build de todos os pacotes (Turborepo)                                                                                            |
-| `npm test`                                      | testes unitários, sem Docker                                                                                                     |
-| `npm run test:integration`                      | testes `*.int.test.ts`, com os serviços no ar                                                                                    |
-| `npm run typecheck`                             | `tsc` em todos os pacotes                                                                                                        |
-| `npm run lint`                                  | ESLint                                                                                                                           |
-| `npm run format` / `npm run format:check`       | Prettier (escreve / só confere)                                                                                                  |
-| `npm run e2e`                                   | Playwright, só os `@smoke`; antes, `npm run build` e, uma vez por máquina, `npx --workspace @vo/e2e playwright install chromium` |
+| Comando                                         | O que faz                                                                                                                                     |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm install`                                   | instala tudo (Node 26, npm 11)                                                                                                                |
+| `npm run services:up` / `npm run services:down` | sobe e derruba Postgres, Redis e LiveKit (Docker)                                                                                             |
+| `npm run db:migrate`                            | aplica as migrations (`prisma migrate deploy`)                                                                                                |
+| `npm run db:seed`                               | compila o `@vo/db` e cria os usuários e o escritório de demonstração (idempotente)                                                            |
+| `npm run dev`                                   | web em http://localhost:3000 e API em http://localhost:4000                                                                                   |
+| `npm run build`                                 | build de todos os pacotes (Turborepo)                                                                                                         |
+| `npm test`                                      | testes unitários, sem Docker                                                                                                                  |
+| `npm run test:integration`                      | testes `*.int.test.ts`, com os serviços no ar                                                                                                 |
+| `npm run typecheck`                             | `tsc` em todos os pacotes                                                                                                                     |
+| `npm run lint`                                  | ESLint                                                                                                                                        |
+| `npm run format` / `npm run format:check`       | Prettier (escreve / só confere)                                                                                                               |
+| `npm run e2e`                                   | Playwright, só os `@smoke`; antes, `npm run build` e, uma vez por máquina, `npx --workspace @vo/e2e playwright install --only-shell chromium` |
 
 Num workspace: `npm run <script> -w <pacote>`, por exemplo `npm test -w @vo/shared`.
 

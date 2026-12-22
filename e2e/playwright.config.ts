@@ -3,7 +3,7 @@ import { API_ENV, API_URL, ROOT, RUNNING_URL, WEB_PORT, WEB_URL, WITH_API } from
 
 /**
  * E2E do Virtual Office. Antes, uma vez por máquina:
- * `npx --workspace @vo/e2e playwright install chromium`.
+ * `npx --workspace @vo/e2e playwright install --only-shell chromium`.
  *
  * - `npm run e2e`: só os testes @smoke, com a web de desenvolvimento na porta 3000 (reaproveita o
  *   `npm run dev`, se estiver aberto). Precisa de `npm run build`.

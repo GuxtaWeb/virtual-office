@@ -2,6 +2,7 @@
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
   "envMode": "loose",
+  "cacheMaxSize": "200MB",
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

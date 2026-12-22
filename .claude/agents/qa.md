@@ -39,7 +39,7 @@ Você é o agente QA. Cuida dos testes de ponta a ponta com Playwright e verific
 
 ## Como o harness funciona
 
-- `e2e/playwright.config.ts`: Chromium com câmera e microfone falsos e as permissões já concedidas. Uma vez por máquina: `npx --workspace @vo/e2e playwright install chromium`.
+- `e2e/playwright.config.ts`: Chromium com câmera e microfone falsos e as permissões já concedidas. Uma vez por máquina: `npx --workspace @vo/e2e playwright install --only-shell chromium`.
 - **Sem API** (`npm run e2e`, depois de `npm run build`): só `tests/smoke.spec.ts`, com a web de desenvolvimento na porta 3000. Os testes rápidos ficam num `test.describe('@smoke', ...)`.
 - **Com API** (`E2E_WITH_API=1`, depois de `npm run services:up`): também `tests/flows`. O Playwright compila e sobe a web (3100) e a API (4100) de produção, com o banco `virtual_office_e2e` recriado a cada rodada (`scripts/prepare-db.mjs`) e o índice 9 do Redis (`support/env.ts`). Usa `127.0.0.1` porque, em `localhost`, o cliente do Socket.IO ignora o aviso de rede fora do ar.
 - `support/fixtures.ts`: a fixture `pair` dá Ana e Bruno já dentro de um escritório novo, com contas novas a cada teste. Use-a: os testes rodam em paralelo, e uma conta compartilhada derrubaria a sessão da outra.

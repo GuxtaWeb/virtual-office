@@ -46,7 +46,7 @@ jobs:
       - run: npm run build
       - run: npm run db:migrate
       - run: npm run test:integration
-      - run: npx --workspace @vo/e2e playwright install --with-deps chromium
+      - run: npx --workspace @vo/e2e playwright install --with-deps --only-shell chromium
       - run: npm run e2e
         env:
           E2E_WITH_API: '1'
@@ -71,7 +71,7 @@ jobs:
       - run: npm run build -w @vo/shared
       - run: node scripts/production-env.mjs localhost 127.0.0.1
       - run: docker compose --env-file .env.production -f infra/production/compose.yml up -d --build
-      - run: npx --workspace @vo/e2e playwright install --with-deps chromium
+      - run: npx --workspace @vo/e2e playwright install --with-deps --only-shell chromium
       # O certificado de `localhost` é do próprio Caddy.
       - run: docker compose --env-file .env.production -f infra/production/compose.yml cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/caddy.crt"
       - run: NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/caddy.crt" npm run e2e
