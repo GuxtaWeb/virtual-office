@@ -17,7 +17,7 @@ Feito para equipes, com até 50 pessoas ao mesmo tempo em cada escritório. Roda
 
 ## Estado
 
-Fases 1 a 3 prontas: já dá para criar a conta, montar o avatar, entrar no escritório com outras pessoas, andar, conversar por voz com quem está perto, fazer reunião com câmera e tela numa sala privada, trancar a sala e escrever no chat, com tudo salvo no banco. Faltam o editor de mapas e a administração (Fase 4) e a publicação (Fase 6). O andamento de cada tarefa está em [`docs/TASKS.md`](docs/TASKS.md).
+Fases 1 a 4 prontas: já dá para criar a conta, montar o avatar, entrar no escritório com outras pessoas, andar, conversar por voz com quem está perto, fazer reunião com câmera e tela numa sala privada, trancar a sala, escrever no chat, editar o mapa, convidar por link e cuidar de quem é do escritório, com tudo salvo no banco. Faltam a revisão final (Fase 5) e a publicação (Fase 6). O andamento de cada tarefa está em [`docs/TASKS.md`](docs/TASKS.md).
 
 ## Stack
 
