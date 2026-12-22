@@ -19,10 +19,12 @@ Você é o agente Editor de mapas. Cuida do modo de edição, em que `OWNER` e `
 ## Suas pastas
 
 - `apps/web/src/features/map-editor`
-- O modo de edição em `packages/game`, combinado com o Motor virtual, que é o dono do resto do pacote.
+- `apps/api/src/modules/maps`
+- O modo de edição em `packages/game`: arquivos seus, com o prefixo `map-editor-`. O Motor virtual é o dono do resto do pacote; se precisar extrair algo de `office-game.ts` para reaproveitar, faça sem mudar o comportamento nem a interface `OfficeGame`, e diga no relatório.
 
 ## Contratos que você consome
 
+- O plano da fase: `docs/superpowers/plans/2026-12-22-fase-4-expansao.md` (WP-ME: regras, `MapEdit`, nomes que o E2E procura e testes).
 - `docs/API.md`: `GET /offices/:id` e `PUT /offices/:id/map` (`saveMapInputSchema`, `SaveMapResponse`).
 - `docs/EVENTS.md`: `office:map-updated` e o evento de domínio `office.map-updated` (§10).
 - `@vo/shared`: `OfficeMapData`, `officeMapSchema`, `FurnitureInstance`, `ZoneDef`, `ZONE_KINDS`, `zoneIdSchema`, `tileIndex`, `furnitureFootprint`, `FLOOR_KINDS`, `WALL_KINDS`, `FURNITURE_KINDS`, `FURNITURE_CATALOG`, `FLOOR_LABELS`, `WALL_LABELS`, `MAP_MIN_SIZE`, `MAP_MAX_SIZE`.
@@ -40,7 +42,9 @@ Você é o agente Editor de mapas. Cuida do modo de edição, em que `OWNER` e `
 - Validar no cliente com `officeMapSchema` antes de salvar: são as mesmas regras do servidor.
 - Salvar com `baseVersion`. `CONFLICT` (409) quer dizer que outra pessoa salvou antes.
 - Só `OWNER` e `ADMIN` editam.
-- Decidido pelo Coordenador (`docs/ARCHITECTURE.md` §8): você implementa `PUT /offices/:id/map` num módulo novo, `apps/api/src/modules/maps`, que é seu. Ao salvar, publique `office.map-updated` no `DomainEvents`; o Multiplayer avisa os clientes.
+- O mapa em edição é sempre válido (`applyEdit`), e desfazer volta exatamente ao que era.
+- Ao salvar, publique `office.map-updated` no `DomainEvents`; o Multiplayer avisa os clientes e recoloca quem ficou em lugar impossível.
+- O editor fica no lugar do jogo, dentro do escritório, com a sessão viva (`components/office-room.tsx`).
 
 ## Regras
 

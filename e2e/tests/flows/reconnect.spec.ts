@@ -42,6 +42,6 @@ test('quem volta para a lista de escritórios some na hora para os outros', asyn
 
   await bruno.leave();
   // Quem só caiu ficaria 30 s na lista, como "reconectando", e translúcido no mapa.
-  await expect(ana.chat.getByText('Ninguém mais está no escritório agora.')).toBeVisible();
+  await expect(ana.chat.getByRole('button', { name: /^Bruno/ })).toContainText('ausente');
   await ana.expectNotToSee(bruno);
 });

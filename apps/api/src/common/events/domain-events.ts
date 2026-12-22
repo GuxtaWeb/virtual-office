@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { AvatarAppearance } from '@vo/shared';
+import type { AvatarAppearance, OfficeRole } from '@vo/shared';
 
 /**
  * Eventos de domínio trocados entre módulos da API, dentro do mesmo processo.
@@ -9,9 +9,11 @@ import type { AvatarAppearance } from '@vo/shared';
 export interface DomainEventMap {
   /** Backend (`PUT /me/avatar`, `PATCH /me`) → Multiplayer atualiza a presença e emite `player:updated`. */
   'user.profile-updated': { userId: string; displayName: string; avatar: AvatarAppearance };
-  /** Administração (Fase 4) → Multiplayer derruba o jogador do escritório. */
+  /** Administração → Multiplayer derruba o jogador e emite `office:removed` para ele. */
   'office.member-removed': { officeId: string; userId: string };
-  /** Editor de mapas (Fase 4) → Multiplayer recarrega o mapa e emite `office:map-updated`. */
+  /** Administração → Multiplayer troca o papel na presença e emite `player:updated`. */
+  'office.member-updated': { officeId: string; userId: string; role: OfficeRole };
+  /** Editor de mapas → Multiplayer recarrega o mapa e emite `office:map-updated`. */
   'office.map-updated': { officeId: string; mapVersion: number };
 }
 

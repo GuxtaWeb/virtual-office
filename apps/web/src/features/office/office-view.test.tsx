@@ -152,6 +152,17 @@ describe('OfficeView: estados da conexão', () => {
     expect(games).toHaveLength(0);
   });
 
+  it('erro depois de entrar (removido, por exemplo): o jogo sai da tela e fica o aviso', async () => {
+    const { session } = joinedSession();
+    const r = view(session);
+    await settle();
+    const error = new ApiError(403, 'FORBIDDEN', 'Você não faz mais parte deste escritório.');
+    rerenderWith(r, { ...session, status: 'error', error });
+    expect(games[0]!.named('destroy')).toHaveLength(1);
+    expect(screen.getByRole('alert').textContent).toContain(error.message);
+    expect(screen.getByRole('link', { name: 'Voltar aos escritórios' })).toBeTruthy();
+  });
+
   it('outra aba: mostra o aviso e não mostra o jogo', async () => {
     const { session } = joinedSession({ status: 'replaced' });
     view(session);
@@ -221,6 +232,27 @@ describe('OfficeView: jogo', () => {
     expect(game.named('upsertPlayer')).toEqual([['carla']]); // nome novo
     expect(game.players.get('carla')?.displayName).toBe('Carla C');
     expect(game.named('setPlayerMove')).toEqual([]);
+  });
+
+  it('mapa salvo: o jogo recebe o mapa novo antes de mover quem foi recolocado', async () => {
+    const { session } = joinedSession();
+    const r = view(session);
+    await settle();
+    const game = games[0]!;
+    game.calls.splice(0);
+    const edited = { ...map, spawn: { x: 20, y: 22 } };
+    const move = idleMove({ x: 26, y: 20 }, 5);
+    rerenderWith(r, {
+      ...session,
+      snapshot: { ...snapshot, mapVersion: 2, map: edited },
+      players: new Map([...session.players, ['bruno', player('bruno', { move })]]),
+    });
+    await settle();
+    const relevant = game.calls.filter(([name]) => name === 'setMap' || name === 'setPlayerMove');
+    expect(relevant).toEqual([
+      ['setMap', edited],
+      ['setPlayerMove', 'bruno', move],
+    ]);
   });
 
   it('clique no tile chama move; rota recusada mostra uma dica discreta', async () => {

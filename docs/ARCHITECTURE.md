@@ -51,9 +51,9 @@ flowchart LR
 | `apps/api`: autenticação, usuários, escritórios, tempo real e chat            | pronto                               | F1-05, F2-BE, F2-MP, F2-CH |
 | `apps/web`: login, cadastro, escritórios, escritório, chat e editor de avatar | pronto                               | F2-FE, F2-MP, F2-CH, F2-AV |
 | `@vo/game` (motor isométrico) e `@vo/avatar` (compositor)                     | pronto                               | F2-GE-01, F2-AV-01         |
-| E2E (Playwright)                                                              | `@smoke` e fluxos com a API real     | F1-07, F2-QA-01            |
-| Voz, vídeo e tela por LiveKit                                                 | pendente                             | Fase 3                     |
-| Editor de mapas e administração                                               | pendente                             | Fase 4                     |
+| E2E (Playwright)                                                              | `@smoke` e fluxos com a API real     | F1-07, F2-QA a F4-QA       |
+| Voz, vídeo e tela por LiveKit                                                 | pronto                               | F3-VO, F3-VI               |
+| Editor de mapas e administração                                               | pronto                               | F4-ME, F4-AD, F4-MP        |
 | Imagens de produção, CI e deploy                                              | pendente                             | Fase 6                     |
 
 Registro completo: `docs/TASKS.md`.
@@ -313,31 +313,31 @@ A tabela geral de donos é a do `docs/PROJECT.md` §8. Os planos detalham as pas
 
 ### 6.1 API (`apps/api/src`)
 
-| Pasta ou arquivo                                             | Dono                                         | Tarefas         |
-| ------------------------------------------------------------ | -------------------------------------------- | --------------- |
-| `main.ts`, `config/`, `infra/`, `common/`, `modules/health/` | criados pelo Backend na F1-05                | F1-05           |
-| `app.module.ts`, `common/events/` (`DomainEvents`)           | Coordenador (pontos de integração da Fase 2) | —               |
-| `modules/auth`, `modules/users`, `modules/offices`           | Backend                                      | F2-BE-01..03    |
-| `modules/invites`                                            | Backend (PROJECT §8)                         | Fase 4 (ver §8) |
-| `modules/realtime`                                           | Multiplayer                                  | F2-MP-01..03    |
-| `modules/chat`                                               | Chat                                         | F2-CH-01        |
-| `modules/media`                                              | Voz                                          | F3-VO-01        |
-| `modules/admin`                                              | Administração                                | F4-AD-01        |
+| Pasta ou arquivo                                             | Dono                                         | Tarefas      |
+| ------------------------------------------------------------ | -------------------------------------------- | ------------ |
+| `main.ts`, `config/`, `infra/`, `common/`, `modules/health/` | criados pelo Backend na F1-05                | F1-05        |
+| `app.module.ts`, `common/events/` (`DomainEvents`)           | Coordenador (pontos de integração da Fase 2) | —            |
+| `modules/auth`, `modules/users`, `modules/offices`           | Backend                                      | F2-BE-01..03 |
+| `modules/admin`, `modules/invites`                           | Administração                                | F4-AD-01     |
+| `modules/realtime`                                           | Multiplayer                                  | F2-MP-01..03 |
+| `modules/chat`                                               | Chat                                         | F2-CH-01     |
+| `modules/media`                                              | Voz                                          | F3-VO-01     |
+| `modules/maps`                                               | Editor de mapas                              | F4-ME-01     |
 
 Cada módulo Nest (`AuthModule`, `UsersModule`, `OfficesModule`, `RealtimeModule`, `ChatModule`) já está registrado no `app.module.ts`. O dono preenche o próprio `<nome>.module.ts` e não mexe no `app.module.ts`.
 
 ### 6.2 Web (`apps/web/src`)
 
-| Pasta                                                            | Dono            | Tarefas         |
-| ---------------------------------------------------------------- | --------------- | --------------- |
-| `app/` (menos `app/avatar` e `app/admin`), `components/`, `lib/` | Frontend        | F1-06, F2-FE-01 |
-| `features/realtime`, `features/office`                           | Multiplayer     | F2-MP-03        |
-| `app/avatar`, `features/avatar-editor`                           | Avatares        | F2-AV-02        |
-| `features/chat`                                                  | Chat            | F2-CH-02        |
-| `features/voice`                                                 | Voz             | F3-VO-02        |
-| `features/video`                                                 | Vídeo           | F3-VI-01        |
-| `features/map-editor`                                            | Editor de mapas | F4-ME-01        |
-| `app/admin`                                                      | Administração   | F4-AD-01        |
+| Pasta                                                                           | Dono            | Tarefas         |
+| ------------------------------------------------------------------------------- | --------------- | --------------- |
+| `app/` (menos `app/avatar`, `app/admin` e `app/invites`), `components/`, `lib/` | Frontend        | F1-06, F2-FE-01 |
+| `features/realtime`, `features/office`                                          | Multiplayer     | F2-MP-03        |
+| `app/avatar`, `features/avatar-editor`                                          | Avatares        | F2-AV-02        |
+| `features/chat`                                                                 | Chat            | F2-CH-02        |
+| `features/voice`                                                                | Voz             | F3-VO-02        |
+| `features/video`                                                                | Vídeo           | F3-VI-01        |
+| `features/map-editor`                                                           | Editor de mapas | F4-ME-01        |
+| `app/admin`, `app/invites`, `features/admin`                                    | Administração   | F4-AD-01        |
 
 ### 6.3 Pontos de integração da Fase 2
 
@@ -350,6 +350,12 @@ Fixados pelo Coordenador antes do disparo, com stubs que já compilam:
 
 - **API:** `MediaModule` registrado no `AppModule` e `LIVEKIT_ROOM_PREFIX`.
 - **Web:** `OfficeMediaProvider` e `useOfficeMedia()` (`features/voice/office-media.tsx`), a `MediaBar` (`components/media-bar.tsx`) com `VoiceControls` e `VideoControls`, e a `VideoStage` entre o mapa e o HUD.
+
+### 6.5 Pontos de integração da Fase 4
+
+- **Contratos:** `role` no `player:updated`, `office:removed` e o evento de domínio `office.member-updated` (`docs/EVENTS.md` §3.2 e §10).
+- **API:** `AdminModule`, `InvitesModule` e `MapsModule` registrados no `AppModule`.
+- **Web:** `components/office-room.tsx` compõe tudo o que aparece dentro do escritório e troca o jogo pelo `MapEditor` (`features/map-editor`) durante a edição; `adminPath` e `invitePath` em `lib/routes.ts`; as páginas `app/admin/[officeId]` e `app/invites/[token]`.
 
 ## 7. Decisões
 

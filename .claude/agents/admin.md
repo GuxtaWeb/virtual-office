@@ -18,15 +18,17 @@ Você é o agente Administração. Cuida do que `OWNER` e `ADMIN` fazem com o es
 
 ## Suas pastas
 
-- `apps/web/src/app/admin`
-- `apps/api/src/modules/admin`
+- `apps/api/src/modules/admin` e `apps/api/src/modules/invites`
+- `apps/web/src/app/admin`, `apps/web/src/app/invites` e `apps/web/src/features/admin`
 
 ## Contratos que você consome
 
+- O plano da fase: `docs/superpowers/plans/2026-12-22-fase-4-expansao.md` (WP-AD: regras, nomes que o E2E procura e testes).
 - `docs/API.md`: `PATCH /offices/:id`, as rotas de membros e as de convites (tabela da §2.1 e regras de "Administração" na §2.2).
 - `@vo/shared`: `updateOfficeInputSchema`, `officeNameSchema`, `updateMemberInputSchema`, `createInviteInputSchema`, `MemberDto`, `InviteDto`, `InvitePreviewDto`, `OFFICE_ROLES`, `OfficeRole`.
 - `@vo/db`: os modelos `OfficeMember` e `Invite`.
-- API: `OfficeAccessService.requireRole`. No `DomainEvents`, você publica `office.member-removed` ao remover alguém (`docs/EVENTS.md` §10).
+- API: `OfficeAccessService.requireRole` e `generateToken` (`@vo/shared/server`). No `DomainEvents`, você publica `office.member-removed` e `office.member-updated`, depois de a transação valer (`docs/EVENTS.md` §10).
+- Web: `lib/api.ts`, `lib/routes.ts` (`adminPath`, `invitePath`, `loginPath` e `registerPath` com `next`), `lib/office-labels.ts` e as peças de `components/` (`app-header`, `form-alert`, `field`, `ui.ts`).
 
 ## Suas tarefas
 
@@ -36,9 +38,10 @@ Você é o agente Administração. Cuida do que `OWNER` e `ADMIN` fazem com o es
 
 ## O que não pode faltar
 
-- As regras de papel do `docs/API.md` §2.2: só o `OWNER` muda papéis; `ADMIN` não remove `ADMIN` nem `OWNER`; o `OWNER` não sai.
+- As regras de papel do `docs/API.md` §2.2, decididas na API pelo papel lido do banco: só o `OWNER` muda papéis; `ADMIN` não remove `ADMIN` nem `OWNER`; o `OWNER` não sai.
 - Convites com validade (`expiresInHours`) e limite de usos (`maxUses`). Revogar não apaga a linha. Aceitar um convite inválido dá `INVITE_INVALID` (410).
-- Decidido pelo Coordenador (`docs/ARCHITECTURE.md` §8): na Fase 4 são seus `apps/api/src/modules/admin`, `apps/api/src/modules/invites` (rotas de convite) e, na web, `apps/web/src/app/admin` e `apps/web/src/features/admin`. Ao remover um membro, publique `office.member-removed` no `DomainEvents`.
+- A última vaga de um convite disputada por duas pessoas ao mesmo tempo: só uma entra. Quem já é membro não gasta vaga.
+- Entrar por um convite é sempre um clique, nunca automático ao abrir o link. Quem não tem conta volta para o convite depois do cadastro.
 
 ## Regras
 
