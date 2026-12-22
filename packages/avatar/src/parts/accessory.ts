@@ -1,6 +1,6 @@
 import type { AccessoryStyle } from '@vo/shared';
 import type { FramePainter, Sprite } from '../painter';
-import { LENS, LIGHT_GRAY, type Palette } from '../palette';
+import { EYE, LENS, LIGHT_GRAY, type Palette } from '../palette';
 import { HEAD_X, HEAD_Y, type View } from '../pose';
 
 /** Acessórios: `a` cor escolhida, `s` sombra, `l` brilho. */
@@ -53,12 +53,16 @@ export function drawAccessory(
         rect(13, 7, 13, 8);
         return;
       }
+      // Aros sem os cantos, para os olhos não se fundirem com uma armação escura.
       for (const col of [5, 9]) {
-        rect(col, 6, col + 3, 6);
-        rect(col, 9, col + 3, 9);
+        rect(col + 1, 6, col + 2, 6);
+        rect(col + 1, 9, col + 2, 9);
         rect(col, 7, col, 8);
+        rect(col + 3, 7, col + 3, 8);
+        // Vidro claro com a pupila: separa os óculos comuns dos escuros.
+        rect(col + 1, 7, col + 1, 8, LIGHT_GRAY);
+        rect(col + 2, 7, col + 2, 8, EYE);
       }
-      rect(12, 7, 12, 8);
       rect(3, 7, 4, 7);
       return;
     case 'sunglasses':
