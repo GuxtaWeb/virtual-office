@@ -1,0 +1,8 @@
+{
+	servers {
+		# Quem chega é o `tailscale serve`: vale o endereço que ele informa de cada pessoa.
+		trusted_proxies static private_ranges
+	}
+}
+
+import Caddyfile

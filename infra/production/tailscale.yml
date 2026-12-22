@@ -1,0 +1,18 @@
+# O escritório num computador de casa, só para quem está na sua rede do Tailscale. Use junto com o
+# compose.yml. O HTTPS é do `tailscale serve`, que entrega na 8080 deste computador, e só nele.
+# Passo a passo em docs/DEPLOY.md.
+services:
+  caddy:
+    environment:
+      DOMAIN: ':80'
+    ports: !override
+      - '127.0.0.1:8080:80'
+    volumes:
+      - ./Caddyfile.tailscale:/etc/caddy/Caddyfile.tailscale:ro
+    command:
+      ['caddy', 'run', '--config', '/etc/caddy/Caddyfile.tailscale', '--adapter', 'caddyfile']
+
+  api:
+    environment:
+      # O Tailscale e o Caddy.
+      TRUST_PROXY: 2

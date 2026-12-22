@@ -54,6 +54,22 @@ docker compose --env-file .env.production -f infra/production/compose.yml exec -
 docker compose --env-file .env.production -f infra/production/compose.yml start api
 ```
 
+## Num computador de casa, pelo Tailscale
+
+Para um grupo pequeno, de graça, mesmo quando a operadora não dá um IP próprio (CGNAT). Só entra quem está na rede do Tailscale ou recebeu o compartilhamento do computador, e só enquanto ele está ligado.
+
+1. Instale o Tailscale e entre na conta. No painel, dê um nome neutro ao computador (ele fica público com o certificado) e ative **HTTPS Certificates**, em DNS.
+2. `npm run services:down`: o LiveKit de desenvolvimento usa as mesmas portas, e o Postgres e o Redis dele aceitariam conexões de quem está na rede.
+3. Suba, com o endereço e o IP que `tailscale status` mostra:
+
+```sh
+node scripts/production-env.mjs escritorio.exemplo.ts.net 100.64.0.7
+docker compose --env-file .env.production -f infra/production/compose.yml -f infra/production/tailscale.yml up -d --build
+tailscale serve --bg 8080
+```
+
+O `tailscale serve` cuida do HTTPS, renova o certificado e volta sozinho quando o computador liga. Nos outros comandos deste guia, acrescente `-f infra/production/tailscale.yml`. Para tirar do ar: `tailscale serve --https=443 off` e o mesmo `docker compose`, com `stop`.
+
 ## Limites conhecidos
 
 - Uma rede que só deixa sair pela porta 443 usa o escritório, mas fica sem voz e vídeo. Para esses casos falta um TURN em TLS, com domínio próprio.
