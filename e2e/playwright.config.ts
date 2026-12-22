@@ -1,23 +1,30 @@
 import { defineConfig, devices } from '@playwright/test';
+import { API_ENV, API_URL, ROOT, WEB_PORT, WEB_URL, WITH_API } from './support/env';
 
 /**
- * E2E do Virtual Office.
- * - Por padrão sobe só a web (`next dev`), suficiente para os testes @smoke.
- * - Com E2E_WITH_API=1 sobe também a API (precisa de Postgres e Redis: npm run services:up).
- * Pré-requisito: `npm run build` na raiz (os pacotes compartilhados precisam de dist).
+ * E2E do Virtual Office. Antes, uma vez por máquina:
+ * `npx --workspace @vo/e2e playwright install chromium`.
+ *
+ * - `npm run e2e`: só os testes @smoke, com a web de desenvolvimento na porta 3000 (reaproveita o
+ *   `npm run dev`, se estiver aberto). Precisa de `npm run build`.
+ * - Com `E2E_WITH_API=1`, roda também `tests/flows`: compila e sobe a web e a API de produção em
+ *   portas próprias, com um banco recriado a cada rodada. Precisa de `npm run services:up`.
  */
-const withApi = process.env.E2E_WITH_API === '1';
 const isCI = !!process.env.CI;
 
 export default defineConfig({
   testDir: './tests',
-  fullyParallel: false,
+  testIgnore: WITH_API ? [] : ['**/flows/**'],
+  fullyParallel: true,
+  // Cada teste com duas pessoas abre dois jogos: mais que isto pesa no processador.
+  workers: isCI ? 1 : 2,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
   reporter: isCI ? 'github' : 'list',
   timeout: 60_000,
+  expect: { timeout: 10_000 },
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: WEB_URL,
     trace: 'retain-on-failure',
   },
   projects: [
@@ -28,29 +35,47 @@ export default defineConfig({
         // Microfone e câmera falsos para os testes de voz e vídeo (Fase 3).
         permissions: ['microphone', 'camera'],
         launchOptions: {
-          args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+          args: [
+            '--use-fake-ui-for-media-stream',
+            '--use-fake-device-for-media-stream',
+            // Sem isto o Chromium de teste desenha o jogo no processador, 5x mais devagar.
+            ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []),
+          ],
         },
       },
     },
   ],
-  webServer: [
-    ...(withApi
-      ? [
-          {
-            command: 'npm run dev -w @vo/api',
-            cwd: '..',
-            url: 'http://localhost:4000/api/health',
-            reuseExistingServer: !isCI,
-            timeout: 120_000,
-          },
-        ]
-      : []),
-    {
-      command: 'npm run dev -w @vo/web',
-      cwd: '..',
-      url: 'http://localhost:3000',
-      reuseExistingServer: !isCI,
-      timeout: 180_000,
-    },
-  ],
+  webServer: WITH_API
+    ? [
+        {
+          name: 'api',
+          command:
+            'npx turbo run build --filter=@vo/api && node e2e/scripts/prepare-db.mjs && node apps/api/dist/main.js',
+          cwd: ROOT,
+          env: API_ENV,
+          url: `${API_URL}/api/health`,
+          reuseExistingServer: false,
+          timeout: 120_000,
+        },
+        {
+          name: 'web',
+          // O endereço da API é embutido no build, e o Turborepo guarda um cache por endereço.
+          command: `npx turbo run build --filter=@vo/web && npm exec -w @vo/web -- next start --port ${WEB_PORT}`,
+          cwd: ROOT,
+          env: { NEXT_PUBLIC_API_URL: API_URL },
+          url: WEB_URL,
+          reuseExistingServer: false,
+          timeout: 180_000,
+        },
+      ]
+    : [
+        {
+          name: 'web',
+          command: 'npm run dev -w @vo/web',
+          cwd: ROOT,
+          url: WEB_URL,
+          reuseExistingServer: !isCI,
+          timeout: 180_000,
+        },
+      ],
 });

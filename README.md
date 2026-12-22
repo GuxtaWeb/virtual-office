@@ -63,7 +63,7 @@ O seed cria o "Escritório Demo" com duas pessoas:
 | `npm run lint`             | ESLint                                                             | —                                                                                                                            |
 | `npm run e2e`              | testes de ponta a ponta no Chromium, com câmera e microfone falsos | `npm run build` antes; o Chromium do Playwright, instalado uma vez com `npx --workspace @vo/e2e playwright install chromium` |
 
-Para rodar só os testes rápidos de ponta a ponta: `npm run e2e -- --grep @smoke`. Para subir também a API durante os testes de ponta a ponta (precisa dos serviços), defina `E2E_WITH_API=1`: no PowerShell, `$env:E2E_WITH_API = '1'; npm run e2e`; no bash, `E2E_WITH_API=1 npm run e2e`.
+Sozinho, `npm run e2e` roda só os testes rápidos. Para rodar também os fluxos completos (cadastro, duas pessoas no mesmo escritório, chat e queda de rede), suba os serviços e defina `E2E_WITH_API=1`: no PowerShell, `$env:E2E_WITH_API = '1'; npm run e2e`; no bash, `E2E_WITH_API=1 npm run e2e`. Eles usam portas (3100 e 4100) e banco próprios, então não mexem nos seus dados e podem rodar com o `npm run dev` aberto.
 
 ## Documentação
 

@@ -18,7 +18,7 @@ Você é o agente QA. Cuida dos testes de ponta a ponta com Playwright e verific
 
 ## Suas pastas
 
-- `e2e/`: `playwright.config.ts`, `tests/`, `tsconfig.json` e `package.json`.
+- `e2e/`: `playwright.config.ts`, `tests/`, `support/`, `scripts/`, `tsconfig.json` e `package.json`.
 - Configs de teste (PROJECT §8). Configs de teste dentro do pacote de outro agente só mudam em acordo com o dono, pelo Coordenador.
 
 ## Contratos que você consome
@@ -39,9 +39,11 @@ Você é o agente QA. Cuida dos testes de ponta a ponta com Playwright e verific
 
 ## Como o harness funciona
 
-- `e2e/playwright.config.ts`: Chromium com câmera e microfone falsos e as permissões já concedidas. Sobe a web (`npm run dev -w @vo/web`) e, com `E2E_WITH_API=1`, também a API (`npm run dev -w @vo/api`, esperando `/api/health`).
-- Pré-requisitos: `npm run build` na raiz e, uma vez por máquina, `npx --workspace @vo/e2e playwright install chromium`. Testes com API precisam de `npm run services:up`, `npm run db:migrate` e `npm run db:seed`.
-- Os testes rápidos ficam num `test.describe('@smoke', ...)` e rodam com `npm run e2e -- --grep @smoke`. Hoje são 2, em `e2e/tests/smoke.spec.ts`.
+- `e2e/playwright.config.ts`: Chromium com câmera e microfone falsos e as permissões já concedidas. Uma vez por máquina: `npx --workspace @vo/e2e playwright install chromium`.
+- **Sem API** (`npm run e2e`, depois de `npm run build`): só `tests/smoke.spec.ts`, com a web de desenvolvimento na porta 3000. Os testes rápidos ficam num `test.describe('@smoke', ...)`.
+- **Com API** (`E2E_WITH_API=1`, depois de `npm run services:up`): também `tests/flows`. O Playwright compila e sobe a web (3100) e a API (4100) de produção, com o banco `virtual_office_e2e` recriado a cada rodada (`scripts/prepare-db.mjs`) e o índice 9 do Redis (`support/env.ts`). Usa `127.0.0.1` porque, em `localhost`, o cliente do Socket.IO ignora o aviso de rede fora do ar.
+- `support/fixtures.ts`: a fixture `pair` dá Ana e Bruno já dentro de um escritório novo, com contas novas a cada teste. Use-a: os testes rodam em paralelo, e uma conta compartilhada derrubaria a sessão da outra.
+- `support/office-screen.ts`: o escritório como a pessoa o vê. No canvas, os testes procuram a cor da camisa de cada um no tile certo (`expectToSee`).
 
 ## O que não pode faltar (F2-QA-01, plano da Fase 2)
 
@@ -68,7 +70,8 @@ Você é o agente QA. Cuida dos testes de ponta a ponta com Playwright e verific
 Rode e confira que tudo passa:
 
 - `npm run typecheck -w @vo/e2e`
-- `npm run build` e depois `npm run e2e`; com API (`E2E_WITH_API=1` e os serviços no ar) quando a tarefa pedir
+- `E2E_WITH_API=1 npm run e2e`, com os serviços no ar
+- Cada teste novo falha quando o que ele cobre quebra: quebre de propósito, veja falhar e desfaça
 - `npm run lint`
 
 ## Relatório final

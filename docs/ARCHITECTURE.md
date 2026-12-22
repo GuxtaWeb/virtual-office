@@ -216,21 +216,21 @@ Web e API rodam com Node direto no dev (`npm run dev`) e em contêiner na produ�
 
 O `.env` fica na raiz do repositório.
 
-| Variável                  | Valor de dev (`.env.example`)                           | Quem lê                                  | Para quê                                                             |
-| ------------------------- | ------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------- |
-| `DATABASE_URL`            | `postgresql://vo:vo@localhost:5432/virtual_office`      | `@vo/db` (`prisma.config.ts`, seed), api | banco principal                                                      |
-| `DATABASE_URL_TEST`       | `postgresql://vo:vo@localhost:5432/virtual_office_test` | testes de integração                     | banco de teste                                                       |
-| `REDIS_URL`               | `redis://localhost:6379`                                | api                                      | presença, trancas, rate limit, adapter                               |
-| `API_PORT`                | `4000`                                                  | api                                      | porta HTTP e WebSocket (padrão 4000)                                 |
-| `WEB_ORIGIN`              | `http://localhost:3000`                                 | api                                      | origem liberada no CORS do REST e do Socket.IO                       |
-| `JWT_SECRET`              | um valor de dev                                         | api                                      | assina o access token; mínimo 32 caracteres; troque em produção      |
-| `LIVEKIT_URL`             | `ws://localhost:7880`                                   | api                                      | volta em `MediaTokenResponse.url`                                    |
-| `LIVEKIT_API_KEY`         | `devkey`                                                | api                                      | assina tokens LiveKit; igual à chave de `infra/livekit/livekit.yaml` |
-| `LIVEKIT_API_SECRET`      | `devsecret-change-me-devsecret-change-me`               | api                                      | segredo da chave acima; 32+ caracteres                               |
-| `NEXT_PUBLIC_API_URL`     | `http://localhost:4000`                                 | web                                      | base do REST e do Socket.IO                                          |
-| `NEXT_PUBLIC_LIVEKIT_URL` | `ws://localhost:7880`                                   | web                                      | servidor LiveKit                                                     |
-| `NODE_ENV`                | não está no arquivo                                     | api                                      | `development` (padrão), `test` ou `production`                       |
-| `E2E_WITH_API`            | não está no arquivo                                     | e2e                                      | `1` faz o Playwright subir também a API                              |
+| Variável                  | Valor de dev (`.env.example`)                           | Quem lê                                  | Para quê                                                                                       |
+| ------------------------- | ------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`            | `postgresql://vo:vo@localhost:5432/virtual_office`      | `@vo/db` (`prisma.config.ts`, seed), api | banco principal                                                                                |
+| `DATABASE_URL_TEST`       | `postgresql://vo:vo@localhost:5432/virtual_office_test` | testes de integração                     | banco de teste                                                                                 |
+| `REDIS_URL`               | `redis://localhost:6379`                                | api                                      | presença, trancas, rate limit, adapter                                                         |
+| `API_PORT`                | `4000`                                                  | api                                      | porta HTTP e WebSocket (padrão 4000)                                                           |
+| `WEB_ORIGIN`              | `http://localhost:3000`                                 | api                                      | origem liberada no CORS do REST e do Socket.IO                                                 |
+| `JWT_SECRET`              | um valor de dev                                         | api                                      | assina o access token; mínimo 32 caracteres; troque em produção                                |
+| `LIVEKIT_URL`             | `ws://localhost:7880`                                   | api                                      | volta em `MediaTokenResponse.url`                                                              |
+| `LIVEKIT_API_KEY`         | `devkey`                                                | api                                      | assina tokens LiveKit; igual à chave de `infra/livekit/livekit.yaml`                           |
+| `LIVEKIT_API_SECRET`      | `devsecret-change-me-devsecret-change-me`               | api                                      | segredo da chave acima; 32+ caracteres                                                         |
+| `NEXT_PUBLIC_API_URL`     | `http://localhost:4000`                                 | web                                      | base do REST e do Socket.IO                                                                    |
+| `NEXT_PUBLIC_LIVEKIT_URL` | `ws://localhost:7880`                                   | web                                      | servidor LiveKit                                                                               |
+| `NODE_ENV`                | não está no arquivo                                     | api                                      | `development` (padrão), `test` ou `production`                                                 |
+| `E2E_WITH_API`            | não está no arquivo                                     | e2e                                      | `1` roda também os fluxos de `e2e/tests/flows`, com web, API, banco e índice do Redis próprios |
 
 - A API valida o ambiente na subida com `envSchema` e `loadEnv` (Task 5): se faltar variável ou o segredo for fraco, ela não sobe e o erro lista as chaves inválidas. Ela lê o `.env` da raiz com `process.loadEnvFile`.
 - O Next lê arquivos `.env` só da pasta do app (`apps/web`), não da raiz. Sem `apps/web/.env`, valem os padrões de `apps/web/src/lib/env.ts` (Task 6), que apontam para `localhost`.

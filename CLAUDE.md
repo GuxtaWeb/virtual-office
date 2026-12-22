@@ -12,20 +12,20 @@ Escritório virtual multiplayer em pixel art isométrica, com voz por proximidad
 
 ## Comandos (raiz)
 
-| Comando                                         | O que faz                                                                                                        |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `npm install`                                   | instala tudo (Node 26, npm 11)                                                                                   |
-| `npm run services:up` / `npm run services:down` | sobe e derruba Postgres, Redis e LiveKit (Docker)                                                                |
-| `npm run db:migrate`                            | aplica as migrations (`prisma migrate deploy`)                                                                   |
-| `npm run db:seed`                               | cria os usuários e o escritório de demonstração (idempotente)                                                    |
-| `npm run dev`                                   | web em http://localhost:3000 e API em http://localhost:4000                                                      |
-| `npm run build`                                 | build de todos os pacotes (Turborepo)                                                                            |
-| `npm test`                                      | testes unitários, sem Docker                                                                                     |
-| `npm run test:integration`                      | testes `*.int.test.ts`, com os serviços no ar                                                                    |
-| `npm run typecheck`                             | `tsc` em todos os pacotes                                                                                        |
-| `npm run lint`                                  | ESLint                                                                                                           |
-| `npm run format` / `npm run format:check`       | Prettier (escreve / só confere)                                                                                  |
-| `npm run e2e`                                   | Playwright; antes, `npm run build` e, uma vez por máquina, `npx --workspace @vo/e2e playwright install chromium` |
+| Comando                                         | O que faz                                                                                                                        |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `npm install`                                   | instala tudo (Node 26, npm 11)                                                                                                   |
+| `npm run services:up` / `npm run services:down` | sobe e derruba Postgres, Redis e LiveKit (Docker)                                                                                |
+| `npm run db:migrate`                            | aplica as migrations (`prisma migrate deploy`)                                                                                   |
+| `npm run db:seed`                               | cria os usuários e o escritório de demonstração (idempotente)                                                                    |
+| `npm run dev`                                   | web em http://localhost:3000 e API em http://localhost:4000                                                                      |
+| `npm run build`                                 | build de todos os pacotes (Turborepo)                                                                                            |
+| `npm test`                                      | testes unitários, sem Docker                                                                                                     |
+| `npm run test:integration`                      | testes `*.int.test.ts`, com os serviços no ar                                                                                    |
+| `npm run typecheck`                             | `tsc` em todos os pacotes                                                                                                        |
+| `npm run lint`                                  | ESLint                                                                                                                           |
+| `npm run format` / `npm run format:check`       | Prettier (escreve / só confere)                                                                                                  |
+| `npm run e2e`                                   | Playwright, só os `@smoke`; antes, `npm run build` e, uma vez por máquina, `npx --workspace @vo/e2e playwright install chromium` |
 
 Num workspace: `npm run <script> -w <pacote>`, por exemplo `npm test -w @vo/shared`.
 
@@ -38,7 +38,7 @@ Num workspace: `npm run <script> -w <pacote>`, por exemplo `npm test -w @vo/shar
 | `@vo/game`, `@vo/avatar` | `typecheck`, `test` (sem build: o Next transpila a fonte)                         |
 | `@vo/e2e`                | `e2e`, `typecheck`                                                                |
 
-`E2E_WITH_API=1` faz o Playwright subir também a API. No PowerShell: `$env:E2E_WITH_API = '1'; npm run e2e`.
+`E2E_WITH_API=1` roda também os fluxos de `e2e/tests/flows`, com API, Postgres e Redis reais. Antes, só `npm run services:up`: o Playwright compila e sobe uma web e uma API de produção só dele (portas 3100 e 4100) e recria o banco `virtual_office_e2e` a cada rodada, então pode rodar com o `npm run dev` aberto. No PowerShell: `$env:E2E_WITH_API = '1'; npm run e2e`.
 
 ## Estrutura
 
@@ -119,5 +119,6 @@ Na Fase 2, só o Coordenador altera `packages/shared`, `packages/db`, o `package
 | `chat`               | 3006 | 4006 | 6 / 7               | `virtual_office_test_ch` |
 | `voice` (Fase 3)     | 3007 | 4007 | 12 / 13             | `virtual_office_test_vo` |
 | `admin` (Fase 4)     | 3008 | 4008 | 14 / 15             | `virtual_office_test_ad` |
+| E2E com API          | 3100 | 4100 | — / 9               | `virtual_office_e2e`     |
 
 Sem banco de teste (—), não rode `npm run test:integration`: ele falha logo, avisando que falta `DATABASE_URL_TEST`.
