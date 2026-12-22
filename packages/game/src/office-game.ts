@@ -22,6 +22,7 @@ import {
   keyDirection,
   neighborTile,
   occlusionCoverage,
+  releaseFocus,
   shouldHandleKey,
 } from './controls';
 import { DEPTH, overlayDepth, playerDepth } from './depth';
@@ -683,6 +684,7 @@ class PhaserOfficeGame implements OfficeGame {
   }
 
   private handlePointerDown(pointer: Phaser.Input.Pointer): void {
+    releaseFocus(document, this.opts.parent);
     this.drag = { last: { x: pointer.x, y: pointer.y }, active: false };
   }
 

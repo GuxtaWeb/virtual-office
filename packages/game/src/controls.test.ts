@@ -9,6 +9,7 @@ import {
   keyDirection,
   neighborTile,
   occlusionCoverage,
+  releaseFocus,
   shouldHandleKey,
 } from './controls';
 import { createPixels } from './pixels';
@@ -108,6 +109,30 @@ describe('teclado', () => {
     expect(shouldHandleKey(key({ isComposing: true }), parent)).toBe(false);
     expect(shouldHandleKey(key({ defaultPrevented: true }), parent)).toBe(false);
     expect(shouldHandleKey(key({ code: 'KeyQ' }), parent)).toBe(false);
+  });
+
+  it('num botão ou link do HUD, WASD anda e as setas ficam com ele', () => {
+    for (const tagName of ['BUTTON', 'A']) {
+      expect(shouldHandleKey(key({ code: 'KeyW', target: { tagName } }), parent)).toBe(true);
+      expect(shouldHandleKey(key({ code: 'ArrowUp', target: { tagName } }), parent)).toBe(false);
+    }
+    expect(shouldHandleKey(key({ code: 'KeyW', target: { tagName: 'INPUT' } }), parent)).toBe(
+      false,
+    );
+  });
+
+  it('clicar no mapa tira o foco do que está fora do jogo', () => {
+    let blurred = 0;
+    const blur = () => void blurred++;
+    releaseFocus({ activeElement: { tagName: 'BUTTON', blur }, body }, parent);
+    expect(blurred).toBe(1);
+
+    const inside = { tagName: 'CANVAS', blur };
+    const page = { tagName: 'BODY', blur };
+    releaseFocus({ activeElement: inside, body }, { contains: (n: unknown) => n === inside });
+    releaseFocus({ activeElement: page, body: page }, parent);
+    releaseFocus({ activeElement: null, body }, parent);
+    expect(blurred).toBe(1);
   });
 
   it('tecla segurada não repete o mesmo destino', () => {

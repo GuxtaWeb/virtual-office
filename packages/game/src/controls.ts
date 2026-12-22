@@ -109,9 +109,10 @@ interface ElementLike {
 }
 
 /**
- * O motor só anda com o teclado quando o foco está na página (body) ou dentro
- * do próprio jogo: um campo de chat, um botão ou um atalho com Ctrl não são
- * interceptados.
+ * O motor anda com o teclado quando o foco está na página (body) ou dentro do
+ * próprio jogo. Campos de texto e atalhos com Ctrl não são interceptados. Num
+ * botão ou link do HUD, só WASD: quem acabou de clicar nele continua andando, e
+ * as setas ficam com ele (trocar de aba, por exemplo).
  */
 export function shouldHandleKey(e: KeyLike, parent: { contains(node: never): boolean }): boolean {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return false;
@@ -122,7 +123,21 @@ export function shouldHandleKey(e: KeyLike, parent: { contains(node: never): boo
   const tag = (t.tagName ?? '').toUpperCase();
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false;
   if (tag === 'BODY' || tag === 'HTML' || tag === '') return true;
-  return parent.contains(t as never);
+  if (parent.contains(t as never)) return true;
+  return (tag === 'BUTTON' || tag === 'A') && !e.code.startsWith('Arrow');
+}
+
+/**
+ * Clique no mapa: tira o foco do que está fora do jogo (campo, aba, botão). O
+ * Phaser cancela o `mousedown`, então o navegador não faz isso sozinho.
+ */
+export function releaseFocus(
+  doc: { activeElement: object | null; body: unknown },
+  parent: { contains(node: never): boolean },
+): void {
+  const focused = doc.activeElement as { blur?: () => void } | null;
+  if (!focused || focused === doc.body || parent.contains(focused as never)) return;
+  focused.blur?.();
 }
 
 /** Tecla segurada: o mesmo destino não é pedido de novo antes de `windowMs`. */
