@@ -2,16 +2,29 @@
 
 **Dono:** Multiplayer (F2-MP-03, Fase 2).
 
-O que fica aqui:
+| Arquivo                   | O que faz                                                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `office-session.tsx`      | contrato `OfficeSession` (docs/EVENTS.md §1.1), `OfficeSessionProvider`, `useOfficeSession`, `createIdleOfficeSession` |
+| `office-session-store.ts` | `OfficeSessionStore`, a sessão sem React: socket, `office:join`, eventos, reconexão e renovação do token               |
+| `token-expiry.ts`         | lê o `exp` do access token para renovar antes de vencer                                                                |
+| `testing.tsx`             | `createFakeOfficeSession` e `FakeOfficeSessionProvider`, para os testes de Chat, HUD, Voz e Vídeo                      |
+| `fake-socket.ts`          | socket falso dos testes da sessão (faz o papel do servidor)                                                            |
 
-- `OfficeSessionProvider({ officeId, children })` e `useOfficeSession(): OfficeSession`, com a interface do
-  plano da Fase 2: status da conexão, snapshot, jogadores ao vivo, `selfZoneId`, `lockedZoneIds`,
-  `serverNow()`, `move(to)`, `setZoneLock(zoneId, locked)`, `setMediaState(state)` e `on(evento, handler)`.
-- Hoje há um stub (Coordenador) em `office-session.tsx`: `createIdleOfficeSession()` é o estado inicial.
-- `testing.tsx`: `createFakeOfficeSession(overrides)` e `FakeOfficeSessionProvider`, que o Chat, o HUD, a Voz e
-  o Vídeo usam nos testes. Mantenha os dois funcionando com a interface do contrato.
-- Conexão pelo `connectOfficeSocket()` e acks pelo `emitWithAck()` de `src/lib/socket.ts`.
-- Reconexão, refresh do token em `UNAUTHORIZED` (o `lib/socket.ts` já tenta uma vez), offset de relógio
-  (`serverTime − Date.now()`, repassado ao jogo com `setClockOffset`) e `session:replaced`.
+Como a sessão funciona:
 
-Contratos dos eventos: `ClientToServerEvents` e `ServerToClientEvents` em `@vo/shared`.
+- O provider cria uma `OfficeSessionStore` por `officeId` e a expõe com `useSyncExternalStore`. A sessão só
+  muda de objeto quando algo muda; os métodos (`move`, `on`, `serverNow`...) têm identidade estável.
+- **Join:** a cada `connect` do socket (o primeiro e cada reconexão), `office:join`. O snapshot substitui os
+  jogadores (sem duplicar) e recalcula o offset do relógio (`serverTime − Date.now()`). Eventos que chegam antes
+  do ack valem por cima do snapshot.
+- **Erros do join:** `NOT_FOUND`, `FORBIDDEN`, `OFFICE_FULL` e `VALIDATION_FAILED` levam ao status `error`; os
+  outros tentam de novo em 2 s (`UNAUTHORIZED` renova o token antes).
+- **Queda:** status `reconnecting` (ou `connecting`, antes do primeiro join); o Socket.IO reconecta sozinho, e
+  um desligamento pelo servidor pede `socket.connect()`. Depois de `session:replaced` o status fica `replaced`
+  e não há reconexão.
+- **Token:** a cada 10 s confere o `exp` do access token e renova quando falta menos de 1 min
+  (docs/EVENTS.md §12). Renovação que diz que a sessão acabou → `expireSession()`. O refresh no
+  `connect_error UNAUTHORIZED` é do `connectOfficeSocket` (`lib/socket.ts`).
+- **Estado:** `player:*`, `zone:locked` e `office:map-updated` são aplicados como upsert idempotente;
+  `move`, `setZoneLock` e `setMediaState` aplicam o próprio ack. `selfZoneId` é recalculado a cada 100 ms com
+  `currentTile` + `createZoneLookup`. `chat:message` só vai para quem assinou com `on`.

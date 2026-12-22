@@ -8,9 +8,17 @@ import type {
   ServerToClientEvents,
   TilePos,
 } from '@vo/shared';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { ApiError } from '@/lib/api';
-import type { OfficeSocket } from '@/lib/socket';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { ApiError, expireSession, getAccessToken, refreshSession } from '@/lib/api';
+import { connectOfficeSocket, type OfficeSocket } from '@/lib/socket';
+import { OfficeSessionStore, type OfficeSessionDeps } from './office-session-store';
 
 /**
  * Contrato da sessão de um escritório no cliente (plano da Fase 2, "Pontos de
@@ -57,9 +65,9 @@ export function useOfficeSession(): OfficeSession {
   return session;
 }
 
-const NOT_READY = 'A sessão do escritório ainda não foi implementada (F2-MP-03).';
+const NOT_READY = 'Você ainda não está no escritório. Aguarde a conexão.';
 
-/** Sessão parada: o estado inicial e o stub até o Multiplayer entregar a real. */
+/** Sessão parada: o estado antes de conectar (e a base das sessões falsas dos testes). */
 export function createIdleOfficeSession(overrides: Partial<OfficeSession> = {}): OfficeSession {
   const notReady = () => Promise.reject(new ApiError(0, 'INTERNAL', NOT_READY));
   return {
@@ -85,15 +93,34 @@ interface OfficeSessionProviderProps {
   children: ReactNode;
 }
 
+const defaultDeps: OfficeSessionDeps = {
+  connect: connectOfficeSocket,
+  refreshSession,
+  getAccessToken,
+  expireSession,
+};
+
+const IDLE_SESSION = createIdleOfficeSession();
+const getIdleSession = () => IDLE_SESSION;
+
 /**
- * STUB do Coordenador. O Multiplayer substitui por: conectar o socket
- * (`connectOfficeSocket`), `office:join`, reconexão, refresh do token,
- * offset de relógio, `selfZoneId` e os métodos acima.
+ * Sessão real do escritório: conecta o socket (`connectOfficeSocket`), faz `office:join`,
+ * reconecta refazendo o join, renova o token antes de vencer e mantém o estado vivo
+ * (`OfficeSessionStore`). Trocar de `officeId` cria uma sessão nova.
  */
 export function OfficeSessionProvider({ officeId, children }: OfficeSessionProviderProps) {
-  const session = useMemo(() => {
-    void officeId;
-    return createIdleOfficeSession();
-  }, [officeId]);
+  const [store, setStore] = useState(() => new OfficeSessionStore(officeId, defaultDeps));
+  const [storeOfficeId, setStoreOfficeId] = useState(officeId);
+  if (storeOfficeId !== officeId) {
+    setStoreOfficeId(officeId);
+    setStore(new OfficeSessionStore(officeId, defaultDeps));
+  }
+
+  useEffect(() => {
+    store.start();
+    return () => store.stop();
+  }, [store]);
+
+  const session = useSyncExternalStore(store.subscribe, store.getSession, getIdleSession);
   return <OfficeSessionContextProvider value={session}>{children}</OfficeSessionContextProvider>;
 }

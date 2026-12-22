@@ -71,7 +71,7 @@ describe('createIdleOfficeSession', () => {
   });
 });
 
-describe('OfficeView (stub)', () => {
+describe('OfficeView', () => {
   it('mostra o estado da conexão e a mensagem do erro', () => {
     const { rerender } = render(<OfficeView />, {
       wrapper: withSession(createIdleOfficeSession()),
