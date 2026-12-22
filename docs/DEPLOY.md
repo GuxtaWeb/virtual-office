@@ -14,6 +14,7 @@ Os arquivos ficam em `infra/production`. O Postgres, o Redis e a API de administ
 ## Antes
 
 - **Servidor:** Linux com Docker e o plugin Compose, IP público fixo e disco para o banco. Compilar as imagens pede uns 4 GB de memória e 6 GB de disco livre. Com 30 pessoas andando, a API usou 15% de um processador e 300 MB. O que mais pesa no uso é o vídeo: o LiveKit reenvia cada câmera e cada tela para todos da sala, então confira a banda de saída.
+- **Processador:** comum (x86) ou ARM. Em ARM, a pilha inteira passou nos fluxos de navegador, mas emulada: num ARM emulado, o `prisma generate` falha com "Unable to parse JSON" até se rodar o Node com `--liftoff-only`. Num ARM de verdade, falta provar.
 - **Domínio:** um registro `A` apontando para o IP do servidor.
 - **Código:** o repositório é privado. Crie uma chave SSH no servidor, cadastre a parte pública no GitHub, em Settings → Deploy keys, sem permissão de escrita, e clone por SSH.
 - **Firewall:** libere 80/tcp, 443/tcp, 443/udp, 7881/tcp e 7882/udp.
