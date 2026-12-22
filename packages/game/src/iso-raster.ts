@@ -93,12 +93,15 @@ function rectsOverlap(a: ScreenRect, b: ScreenRect): boolean {
  * Caixas que se cruzam desempatam pelo centro.
  */
 function compareDepth(a: Box3, b: Box3): number {
-  if (a.x1 <= b.x0) return -1;
-  if (b.x1 <= a.x0) return 1;
-  if (a.y1 <= b.y0) return -1;
-  if (b.y1 <= a.y0) return 1;
-  if (a.z1 <= b.z0) return -1;
-  if (b.z1 <= a.z0) return 1;
+  let behind = false;
+  let ahead = false;
+  if (a.x1 <= b.x0 || a.y1 <= b.y0 || a.z1 <= b.z0) behind = true;
+  if (b.x1 <= a.x0 || b.y1 <= a.y0 || b.z1 <= a.z0) ahead = true;
+  // Planos separadores com respostas opostas: nenhum raio de visão cruza as duas
+  // caixas, então o par não impõe ordem (impor criaria ciclos).
+  if (behind && ahead) return 0;
+  if (behind) return -1;
+  if (ahead) return 1;
   const ka = a.x0 + a.x1 + a.y0 + a.y1 + (a.z0 + a.z1) / HH;
   const kb = b.x0 + b.x1 + b.y0 + b.y1 + (b.z0 + b.z1) / HH;
   return ka < kb ? -1 : ka > kb ? 1 : 0;

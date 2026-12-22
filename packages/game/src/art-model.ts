@@ -24,6 +24,11 @@ export type Rotation = 0 | 1 | 2 | 3;
 /** Face de uma caixa no espaço do modelo. */
 export type ModelFace = 'top' | '+u' | '-u' | '+v' | '-v';
 
+/** Cor pintada num ponto da caixa; `glow` ignora a luz da face (tela acesa, lâmpada). */
+export interface ModelPaint extends Paint {
+  glow?: boolean;
+}
+
 /** Ponto visível de uma caixa, em coordenadas do modelo. */
 export interface ModelFragment {
   face: ModelFace;
@@ -43,7 +48,7 @@ export interface ModelBox {
   /** Opacidade da caixa inteira, de 0 a 255 (vidro). Padrão: 255. */
   alpha?: number;
   /** Detalhe pintado na caixa; `null` usa `color`. A luz da face é aplicada depois. */
-  paint?: (f: ModelFragment) => Paint | null;
+  paint?: (f: ModelFragment) => ModelPaint | null;
   /** Encosto ou braço de assento: vai para a camada da frente quando fica entre quem senta e a câmera. */
   front?: boolean;
   /** Sem luz por face (tela acesa, lâmpada). */
@@ -194,7 +199,7 @@ export function renderModel(model: Model, rotation: Rotation): RenderedArt {
     const painted = box.paint?.({ face: worldFaceToModel(face, rotation), u, v, z }) ?? null;
     let c = painted?.c ?? box.color;
     const a = Math.round(((painted?.a ?? 255) * (box.alpha ?? 255)) / 255);
-    if (!box.emissive) {
+    if (!box.emissive && !painted?.glow) {
       c = LIGHT[face](c);
       const wide = wb.x1 - wb.x0 >= 4 * EDGE && wb.y1 - wb.y0 >= 4 * EDGE;
       if (face === 'top' && wide && !box.flat && (wb.x1 - x <= EDGE || wb.y1 - y <= EDGE)) {

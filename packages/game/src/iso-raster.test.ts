@@ -121,6 +121,30 @@ describe('rasterizeBoxes', () => {
 });
 
 describe('paintOrder', () => {
+  it('caixas separadas em eixos opostos não criam ciclo (fundo de estante atrás dos livros)', () => {
+    const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => ({
+      x0,
+      y0,
+      z0,
+      x1,
+      y1,
+      z1,
+    });
+    // Painel do fundo (menor y), lateral (menor x) e livros encostados.
+    const back = box(0, 0, 0, 2, 0.1, 40);
+    const side = box(0, 0.1, 0, 0.1, 1, 40);
+    const books = [0, 1, 2, 3].map((i) =>
+      box(0.1 + i * 0.1, 0.2, 0, 0.2 + i * 0.1, 0.9 - i * 0.2, 12 + i),
+    );
+    const all = [...books, side, back];
+    const order = paintOrder(all);
+    const pos = (b: object) => order.indexOf(all.indexOf(b as never));
+    for (const b of books) {
+      expect(pos(back)).toBeLessThan(pos(b));
+      expect(pos(side)).toBeLessThan(pos(b));
+    }
+  });
+
   it('ordena por eixo separador: −x, −y e baixo vêm antes', () => {
     const a = tileBox(0, 0, 10);
     const b = tileBox(1, 0, 10);
