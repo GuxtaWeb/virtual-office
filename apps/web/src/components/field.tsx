@@ -1,42 +1,61 @@
-export interface FieldProps {
+import { useId, type InputHTMLAttributes, type Ref } from 'react';
+import { inputBase, inputInvalid, inputValid } from './ui';
+
+type NativeInputProps = Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'id' | 'type' | 'value' | 'onChange' | 'className' | 'aria-invalid' | 'aria-describedby'
+>;
+
+export interface FieldProps extends NativeInputProps {
   label: string;
   name: string;
   type?: 'text' | 'email' | 'password';
-  autoComplete: string;
-  minLength?: number;
-  maxLength?: number;
+  value: string;
+  onValueChange: (value: string) => void;
+  /** Erro do campo (já em pt-BR); marca o campo como inválido. */
+  error?: string | undefined;
   hint?: string;
+  ref?: Ref<HTMLInputElement>;
 }
 
-/** Campo com rótulo e dica, já no estilo final. */
+/** Campo controlado com rótulo, dica e erro ligados por `aria-describedby`. */
 export function Field({
   label,
-  name,
   type = 'text',
-  autoComplete,
-  minLength,
-  maxLength,
+  value,
+  onValueChange,
+  error,
   hint,
+  ref,
+  ...input
 }: FieldProps) {
-  const id = `field-${name}`;
+  const id = useId();
+  const errorId = error ? `${id}-erro` : undefined;
+  const hintId = hint ? `${id}-dica` : undefined;
+  const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-ink-100">
         {label}
       </label>
       <input
+        {...input}
+        ref={ref}
         id={id}
-        name={name}
         type={type}
-        required
-        autoComplete={autoComplete}
-        minLength={minLength}
-        maxLength={maxLength}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        className="block w-full rounded-lg bg-ink-950/70 px-3 py-2.5 text-ink-50 ring-1 ring-ink-600 transition-shadow outline-none placeholder:text-ink-500 focus:ring-2 focus:ring-lagoon-400"
+        value={value}
+        onChange={(event) => onValueChange(event.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        className={`${inputBase} ${error ? inputInvalid : inputValid}`}
       />
+      {error ? (
+        <p id={errorId} className="text-sm text-rose-300">
+          {error}
+        </p>
+      ) : null}
       {hint ? (
-        <p id={`${id}-hint`} className="text-xs text-ink-400">
+        <p id={hintId} className="text-xs text-ink-400">
           {hint}
         </p>
       ) : null}

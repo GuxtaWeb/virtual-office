@@ -1,7 +1,8 @@
 import Link from 'next/link';
+import { AccountNav } from '@/components/account-nav';
 import { Wordmark } from '@/components/brand';
 import { IsoScene } from '@/components/iso-scene';
-import { buttonGhost, buttonPrimary, buttonSecondary } from '@/components/ui';
+import { buttonPrimary, buttonSecondary } from '@/components/ui';
 
 const FEATURES = [
   {
@@ -27,14 +28,7 @@ export default function HomePage() {
     <div className="flex min-h-dvh flex-col">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-5">
         <Wordmark />
-        <nav aria-label="Conta" className="flex items-center gap-2">
-          <Link href="/register" className={buttonGhost}>
-            Criar conta
-          </Link>
-          <Link href="/login" className={buttonPrimary}>
-            Entrar
-          </Link>
-        </nav>
+        <AccountNav />
       </header>
 
       <main className="flex-1">
@@ -85,7 +79,7 @@ export default function HomePage() {
 
       <footer className="border-t border-ink-800">
         <p className="mx-auto w-full max-w-6xl px-6 py-6 text-sm text-ink-400">
-          Virtual Office · projeto em desenvolvimento (Fase 1). Arte e identidade próprias.
+          Virtual Office · projeto em desenvolvimento. Arte e identidade próprias, feitas em código.
         </p>
       </footer>
     </div>

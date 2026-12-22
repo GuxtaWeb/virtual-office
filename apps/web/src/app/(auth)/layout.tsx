@@ -1,5 +1,7 @@
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Wordmark } from '@/components/brand';
+import { textLink } from '@/components/ui';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -8,6 +10,12 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <main className="w-full max-w-sm rounded-2xl bg-ink-900/90 p-7 shadow-2xl ring-1 ring-ink-700">
         {children}
       </main>
+      <p className="mt-6 text-sm text-ink-400">
+        Só quer dar uma olhada?{' '}
+        <Link href="/demo" className={textLink}>
+          Veja o escritório demo
+        </Link>
+      </p>
     </div>
   );
 }
