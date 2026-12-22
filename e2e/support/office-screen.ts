@@ -78,6 +78,12 @@ export class OfficeScreen {
     await this.expectToSee(this);
   }
 
+  /** F5: a pessoa volta para onde estava, com o zoom de abertura. */
+  async reload(): Promise<void> {
+    await this.page.reload();
+    this.zoom = 2;
+  }
+
   async leave(): Promise<void> {
     await this.page.getByRole('link', { name: 'Escritórios' }).click();
     await expect(this.page.getByRole('heading', { name: 'Seus escritórios' })).toBeVisible();
@@ -207,6 +213,32 @@ export class OfficeScreen {
   /** Aperta um botão da barra de voz e vídeo ("Ligar microfone", "Compartilhar tela"…). */
   async press(name: string): Promise<void> {
     await this.mediaBar.getByRole('button', { name, exact: true }).click();
+  }
+
+  /**
+   * Espera um botão aparecer e clica nele, sem tocar na página antes. Para o navegador, cada busca
+   * do Playwright é um gesto da pessoa, e é só isso que ele espera para liberar o som depois do F5.
+   */
+  async pressUntouched(name: string): Promise<void> {
+    const cdp = await this.page.context().newCDPSession(this.page);
+    const center = async () => {
+      const { result } = await cdp.send('Runtime.evaluate', {
+        expression: `(() => {
+          const button = [...document.querySelectorAll('button')].find(
+            (b) => (b.getAttribute('aria-label') ?? b.textContent).trim() === ${JSON.stringify(name)},
+          );
+          if (!button) return null;
+          const { x, y, width, height } = button.getBoundingClientRect();
+          return { x: x + width / 2, y: y + height / 2 };
+        })()`,
+        returnByValue: true,
+      });
+      return result.value as { x: number; y: number } | null;
+    };
+    await expect.poll(center, `botão "${name}"`).not.toBeNull();
+    const { x, y } = (await center())!;
+    await this.page.mouse.click(x, y);
+    await cdp.detach();
   }
 
   /** A voz de `other` que chega a esta tela. */

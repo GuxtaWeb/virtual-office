@@ -132,3 +132,40 @@ test('câmera: bolha para quem está perto e, na sala privada, reunião com a te
   await expect(ana.page.getByRole('figure', { name: 'Tela de Bruno' })).toHaveCount(0);
   await expect(bruno.mediaBar.getByRole('button', { name: 'Compartilhar tela' })).toBeDisabled();
 });
+
+test('servidor de voz fora do ar: um aviso, o escritório segue, e a voz volta sozinha', async ({
+  pair: { ana, bruno },
+}) => {
+  await bruno.press('Ligar microfone');
+  let down = true;
+  await ana.page.routeWebSocket(/:7880\//, (socket) => {
+    if (down) void socket.close();
+    else socket.connectToServer();
+  });
+  await ana.reload();
+  const notice = ana.mediaBar.getByRole('status').filter({ hasText: /voz/i });
+  await expect(notice).toBeVisible();
+
+  await ana.walkTo({ x: 24, y: 20 });
+  await bruno.expectToSee(ana);
+  await ana.say('Sem voz, mas sigo aqui');
+  await expect(bruno.messages.getByText('Sem voz, mas sigo aqui')).toBeVisible();
+
+  down = false;
+  // O app espera cada vez mais entre uma tentativa e outra, até 10 s.
+  await expect(ana.voiceOf(bruno)).toHaveCount(1, { timeout: 15_000 });
+  await ana.expectToHear(bruno, 0.6); // a 4 tiles
+  await expect(notice).toHaveCount(0);
+});
+
+test('F5 com alguém falando: o navegador segura o som, e "Ativar som" libera', async ({
+  pair: { ana, bruno },
+}) => {
+  await bruno.press('Ligar microfone');
+  await ana.expectToHear(bruno, 1);
+
+  await ana.reload();
+  await ana.pressUntouched('Ativar som');
+  await ana.expectToHear(bruno, 1);
+  await expect(ana.mediaBar.getByRole('button', { name: 'Ativar som' })).toHaveCount(0);
+});
