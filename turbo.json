@@ -14,6 +14,13 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
+    "@vo/db#typecheck": {
+      "dependsOn": ["build"]
+    },
+    "@vo/db#test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
     "test:integration": {
       "dependsOn": ["^build"],
       "cache": false

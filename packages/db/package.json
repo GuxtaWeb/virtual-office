@@ -15,8 +15,8 @@
   "scripts": {
     "generate": "prisma generate",
     "build": "node ../../scripts/clean.mjs dist && prisma generate && tsc -p tsconfig.build.json",
-    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
-    "test": "prisma generate && vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
     "migrate:deploy": "prisma migrate deploy",
     "migrate:dev": "prisma migrate dev",
     "seed": "tsx src/seed.ts"
