@@ -1,3 +1,4 @@
+import { WEB_URL } from '../../support/env';
 import { expect, test } from '../../support/fixtures';
 
 const BY_THE_DOOR = { x: 24, y: 20 };
@@ -5,6 +6,10 @@ const BY_THE_DOOR = { x: 24, y: 20 };
 test('quem perde a rede é avisado e, na volta, continua no mesmo lugar e vê o que perdeu', async ({
   pair: { ana, bruno },
 }) => {
+  test.skip(
+    new URL(WEB_URL).hostname === 'localhost',
+    'em localhost, o Socket.IO não ouve o aviso de rede fora do ar do navegador',
+  );
   await bruno.walkTo(BY_THE_DOOR);
   await ana.expectToSee(bruno);
 

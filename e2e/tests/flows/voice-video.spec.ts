@@ -148,7 +148,7 @@ test('servidor de voz fora do ar: um aviso, o escritório segue, e a voz volta s
 }) => {
   await bruno.press('Ligar microfone');
   let down = true;
-  await ana.page.routeWebSocket(/:7880\//, (socket) => {
+  await ana.page.routeWebSocket(/\/rtc\b/, (socket) => {
     if (down) void socket.close();
     else socket.connectToServer();
   });

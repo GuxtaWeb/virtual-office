@@ -13,7 +13,9 @@ async function logIn(browser: Browser, email: string, shirt: ClothColorId): Prom
   return new OfficeScreen(page, shirt);
 }
 
-test('Ana e Bruno entram no Escritório Demo e cada um vê o outro andar', async ({ browser }) => {
+test('Ana e Bruno entram no Escritório Demo e cada um vê o outro andar @local', async ({
+  browser,
+}) => {
   const [ana, bruno] = await Promise.all([
     logIn(browser, 'ana@demo.local', 'teal'),
     logIn(browser, 'bruno@demo.local', 'orange'),
