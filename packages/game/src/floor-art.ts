@@ -34,11 +34,12 @@ const LINE = 1 / 32;
 const frac = (v: number) => v - Math.floor(v);
 
 /** O centro do pixel (px, py) do quadro cai dentro do losango (encolhido por `scale`)? */
-function insideDiamond(px: number, py: number, scale = 1): boolean {
+export function insideDiamond(px: number, py: number, scale = 1): boolean {
   return Math.abs(px + 0.5 - HW) / HW + Math.abs(py + 0.5 - HH) / HH < scale;
 }
 
-function tileLocal(px: number, py: number): { fx: number; fy: number } {
+/** Coordenadas (fx, fy) do centro do pixel dentro do tile. */
+export function tileLocal(px: number, py: number): { fx: number; fy: number } {
   const a = (py + 0.5 - HH) / HH; // fx + fy
   const b = (px + 0.5 - HW) / HW; // fx − fy
   return { fx: (a + b) / 2, fy: (a - b) / 2 };

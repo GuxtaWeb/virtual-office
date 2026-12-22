@@ -10,7 +10,6 @@ import {
   type Point,
   type TilePos,
 } from '@vo/shared';
-import { packAtlas } from './atlas';
 import { AVATAR_ORIGIN, frameKey, sheetFrames, walkFrame } from './avatar-frames';
 import { pixelsToCanvas } from './canvas';
 import {
@@ -32,6 +31,7 @@ import {
   renderTileMarker,
   type TileMarkerKind,
 } from './floor-art';
+import { addAtlas, startScene, type SceneHost } from './phaser-host';
 import { SpritePicker, pickAt, routeClick, type PickResult, type PlayerHitBox } from './picking';
 import { buildScenePlan, type ScenePlan } from './scene-plan';
 import { SPEECH_DURATION_MS, formatSpeech } from './speech';
@@ -43,14 +43,8 @@ import type { GamePlayer, OfficeGame, OfficeGameOptions } from './types';
  *
  * Duas câmeras: a principal (zoom 1x ou 2x) desenha o mundo; a de interface
  * (sempre 1x) desenha nomes e balões, legíveis em qualquer zoom.
- *
- * O Phaser só é carregado dentro de `createOfficeGame` (`await import`), então
- * este módulo pode ser importado no servidor sem tocar em `window`.
  */
 
-type PhaserLib = typeof Phaser;
-
-const BACKGROUND = '#12162a';
 /** Arrastar mais que isto (px de tela) move a câmera em vez de clicar. */
 const DRAG_THRESHOLD_PX = 6;
 const DISCONNECTED_ALPHA = 0.45;
@@ -112,7 +106,7 @@ interface PlayerView {
   depth: number;
 }
 
-class PhaserOfficeGame implements OfficeGame {
+class PhaserOfficeGame implements OfficeGame, SceneHost {
   private readonly opts: OfficeGameOptions;
   private game: Phaser.Game | null = null;
   private scene: Phaser.Scene | null = null;
@@ -255,50 +249,17 @@ class PhaserOfficeGame implements OfficeGame {
     for (const img of this.statics) img.destroy();
     for (const key of this.staticTextures) scene.textures.remove(key);
     this.statics = [];
-    this.staticTextures = [];
 
     // Arte estática em poucas páginas de atlas: menos trocas de textura por frame.
-    const atlas = packAtlas(
-      [...plan.frames.entries()].map(([key, p]) => ({
-        key,
-        width: Math.max(1, p.width),
-        height: Math.max(1, p.height),
-      })),
-      2048,
-    );
-    const gen = ++this.staticGen;
-    const pages = atlas.pages.map((page, i) => {
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, page.width);
-      canvas.height = Math.max(1, page.height);
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas 2D indisponível.');
-      return { key: `static:${gen}:${i}`, canvas, ctx };
-    });
-    for (const [frame, p] of plan.frames) {
-      const at = atlas.placements.get(frame)!;
-      if (p.width === 0 || p.height === 0) continue;
-      const image = new ImageData(new Uint8ClampedArray(p.data), p.width, p.height);
-      pages[at.page]!.ctx.putImageData(image, at.x, at.y);
-    }
-    const textures = pages.map((pg) => {
-      const t = scene.textures.addCanvas(pg.key, pg.canvas);
-      if (!t) throw new Error(`Não foi possível registrar a textura ${pg.key}.`);
-      this.staticTextures.push(pg.key);
-      return t;
-    });
-    for (const [frame, p] of plan.frames) {
-      const at = atlas.placements.get(frame)!;
-      textures[at.page]!.add(frame, 0, at.x, at.y, Math.max(1, p.width), Math.max(1, p.height));
-    }
+    const atlas = addAtlas(scene, `static:${++this.staticGen}`, plan.frames);
+    this.staticTextures = atlas.keys;
 
     this.fade = new Float32Array(plan.sprites.length).fill(1);
     this.fading.clear();
     this.fadeableByTile.clear();
     plan.sprites.forEach((s, i) => {
-      const at = atlas.placements.get(s.frame)!;
       const img = scene.add
-        .image(s.x, s.y, pages[at.page]!.key, s.frame)
+        .image(s.x, s.y, atlas.textureOf.get(s.frame)!, s.frame)
         .setOrigin(0, 0)
         .setDepth(s.depth);
       this.statics.push(this.world(img));
@@ -743,12 +704,6 @@ class PhaserOfficeGame implements OfficeGame {
   };
 }
 
-async function loadPhaser(): Promise<PhaserLib> {
-  // O pacote `phaser` é UMD/CJS (`default`) no navegador e ESM sem `default` em outros bundlers.
-  const mod = (await import('phaser')) as PhaserLib & { default?: PhaserLib };
-  return mod.default ?? mod;
-}
-
 /**
  * Sobe o Phaser dentro de `opts.parent` e resolve quando a cena está pronta.
  * Só roda no navegador: chame dentro de `useEffect` e destrua no cleanup.
@@ -757,45 +712,10 @@ export async function createOfficeGame(opts: OfficeGameOptions): Promise<OfficeG
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     throw new Error('createOfficeGame só roda no navegador.');
   }
-  const lib = await loadPhaser();
-  return new Promise<OfficeGame>((resolve, reject) => {
-    const office = new PhaserOfficeGame(opts);
-    const config: Phaser.Types.Core.GameConfig = {
-      type: lib.AUTO,
-      parent: opts.parent,
-      backgroundColor: BACKGROUND,
-      pixelArt: true,
-      banner: false,
-      audio: { noAudio: true },
-      // O teclado é lido pelo próprio motor, sem capturar as teclas do chat.
-      input: { keyboard: false },
-      scale: {
-        mode: lib.Scale.RESIZE,
-        autoCenter: lib.Scale.NO_CENTER,
-        width: Math.max(1, opts.parent.clientWidth),
-        height: Math.max(1, opts.parent.clientHeight),
-        expandParent: false,
-      },
-      scene: {
-        key: 'office',
-        create(this: Phaser.Scene) {
-          try {
-            office.attach(this);
-            resolve(office);
-          } catch (err) {
-            office.destroy();
-            reject(err instanceof Error ? err : new Error(String(err)));
-          }
-        },
-        update(_time: number, delta: number) {
-          office.tick(delta);
-        },
-      },
-    };
-    try {
-      office.bindGame(new lib.Game(config));
-    } catch (err) {
-      reject(err instanceof Error ? err : new Error(String(err)));
-    }
+  return startScene({
+    key: 'office',
+    parent: opts.parent,
+    pointer: true,
+    createHost: () => new PhaserOfficeGame(opts),
   });
 }
