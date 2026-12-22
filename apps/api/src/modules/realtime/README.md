@@ -12,7 +12,7 @@ Presença e movimento em tempo real (PROJECT.md §7.5; contrato em `docs/EVENTS.
 | `movement-rules.ts`        | `planMove` (rota de `player:move`, sem efeitos) e `occupiedZoneIds` (zonas com alguém dentro agora)                                                   |
 | `relocate.ts`              | `moveAfterMapChange`: o movimento de alguém depois que o mapa mudou, sem efeitos                                                                      |
 | `zone-lock.service.ts`     | `ZoneLockService` (Redis `zonelock:{officeId}`): trancar, destrancar e soltar a tranca das salas vazias                                               |
-| `rate-limiter.ts`          | `RateLimiter` (Redis `ratelimit:{escopo}:{id}`): `RATE_LIMITS.move` por socket                                                                        |
+| `rate-limiter.ts`          | `RateLimiter` (Redis `ratelimit:{escopo}:{id}`): `RATE_LIMITS.move` e `.state` por socket                                                             |
 | `presence.service.ts`      | `PresenceService` (Redis `presence:{officeId}`), implementa o `PresenceReader` que Chat e Voz injetam                                                 |
 | `presence-record.ts`       | o valor de cada campo da presença: `PlayerState` + socket dono + quando ele caiu                                                                      |
 | `player-directory.ts`      | leituras do Postgres: nome do escritório, perfil (nome e avatar) e escritórios de um usuário                                                          |

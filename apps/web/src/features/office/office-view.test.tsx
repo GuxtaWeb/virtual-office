@@ -20,6 +20,13 @@ import {
   createIdleOfficeSession,
   type OfficeSession,
 } from '@/features/realtime';
+import {
+  createFakeOfficeMedia,
+  FakeOfficeMediaProvider,
+  FEEDS_OFF,
+  type OfficeMedia,
+} from '@/features/voice';
+import { useStageCovered } from './stage-cover';
 
 /** Jogo falso que registra as chamadas. */
 class FakeGame implements OfficeGame {
@@ -41,6 +48,8 @@ class FakeGame implements OfficeGame {
   setPlayerConnected = (...a: unknown[]) => void this.calls.push(['setPlayerConnected', ...a]);
   showSpeech = (...a: unknown[]) => void this.calls.push(['showSpeech', ...a]);
   setLockedZones = (ids: readonly string[]) => void this.calls.push(['setLockedZones', [...ids]]);
+  setPlayerVoice = (...a: unknown[]) => void this.calls.push(['setPlayerVoice', ...a]);
+  setPaused = (...a: unknown[]) => void this.calls.push(['setPaused', ...a]);
   getPlayerPosition = () => null;
   destroy = () => void this.calls.push(['destroy']);
   named(name: string) {
@@ -110,20 +119,36 @@ function joinedSession(overrides: Partial<OfficeSession> = {}) {
   return { session, emit };
 }
 
-function view(session: OfficeSession) {
-  return render(
+/** Faz o papel da reunião, que cobre o mapa inteiro. */
+function Cover() {
+  useStageCovered();
+  return null;
+}
+
+interface Around {
+  media?: OfficeMedia;
+  covers?: number;
+}
+
+function tree(session: OfficeSession, { media = createFakeOfficeMedia(), covers = 0 }: Around) {
+  return (
     <FakeOfficeSessionProvider session={session}>
-      <OfficeView />
-    </FakeOfficeSessionProvider>,
+      <FakeOfficeMediaProvider media={media}>
+        <OfficeView />
+        {Array.from({ length: covers }, (_, i) => (
+          <Cover key={i} />
+        ))}
+      </FakeOfficeMediaProvider>
+    </FakeOfficeSessionProvider>
   );
 }
 
-function rerenderWith(r: ReturnType<typeof view>, session: OfficeSession) {
-  r.rerender(
-    <FakeOfficeSessionProvider session={session}>
-      <OfficeView />
-    </FakeOfficeSessionProvider>,
-  );
+function view(session: OfficeSession, around: Around = {}) {
+  return render(tree(session, around));
+}
+
+function rerenderWith(r: ReturnType<typeof view>, session: OfficeSession, around: Around = {}) {
+  r.rerender(tree(session, around));
 }
 
 async function settle() {
@@ -307,6 +332,71 @@ describe('OfficeView: jogo', () => {
       ['bruno', '<b>oi</b>'],
       ['bruno', 'na sala'],
     ]);
+  });
+
+  it('mostra quem fala e quem está sem microfone, e só avisa o jogo do que mudou', async () => {
+    const { session } = joinedSession({
+      players: new Map([
+        ['ana', player('ana')],
+        ['bruno', player('bruno', { media: { ...MEDIA_OFF, mic: true } })],
+        ['carla', player('carla', { media: { ...MEDIA_OFF, mic: true } })],
+      ]),
+    });
+    const on = { ...FEEDS_OFF, mic: true };
+    const speaking = { ...on, speaking: true };
+    const r = view(session, {
+      media: createFakeOfficeMedia({
+        self: on,
+        others: new Map([['bruno', { userId: 'bruno', ...speaking }]]),
+      }),
+    });
+    await settle();
+    const game = games[0]!;
+    // Carla está longe: não se sabe se fala, só que o microfone dela está ligado.
+    expect(new Map(game.named('setPlayerVoice') as [string, string][])).toEqual(
+      new Map([
+        ['ana', 'on'],
+        ['bruno', 'speaking'],
+        ['carla', 'on'],
+      ]),
+    );
+
+    game.calls.splice(0);
+    const quiet = {
+      media: createFakeOfficeMedia({
+        self: FEEDS_OFF,
+        others: new Map([['bruno', { userId: 'bruno', ...on }]]),
+      }),
+    };
+    rerenderWith(r, session, quiet);
+    expect(game.named('setPlayerVoice')).toEqual([
+      ['ana', 'muted'],
+      ['bruno', 'on'],
+    ]);
+
+    game.calls.splice(0);
+    rerenderWith(r, session, quiet);
+    expect(game.named('setPlayerVoice')).toEqual([]);
+
+    // Quem sai e volta é um avatar novo: o sinal vai de novo.
+    const without = new Map(session.players);
+    without.delete('bruno');
+    rerenderWith(r, { ...session, players: without }, quiet);
+    rerenderWith(r, session, quiet);
+    expect(game.named('setPlayerVoice')).toEqual([['bruno', 'on']]);
+  });
+
+  it('com algo cobrindo o mapa, o jogo para de desenhar; volta quando nada mais cobre', async () => {
+    const { session } = joinedSession();
+    const r = view(session, { covers: 1 });
+    await settle();
+    const game = games[0]!;
+    expect(game.named('setPaused').at(-1)).toEqual([true]);
+    rerenderWith(r, session, { covers: 2 });
+    rerenderWith(r, session, { covers: 1 });
+    expect(game.named('setPaused').at(-1)).toEqual([true]);
+    rerenderWith(r, session);
+    expect(game.named('setPaused').at(-1)).toEqual([false]);
   });
 
   it('ao desmontar, destrói o jogo', async () => {

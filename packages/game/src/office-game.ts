@@ -35,7 +35,8 @@ import { addAtlas, startScene, type SceneHost } from './phaser-host';
 import { SpritePicker, pickAt, routeClick, type PickResult, type PlayerHitBox } from './picking';
 import { buildScenePlan, type ScenePlan } from './scene-plan';
 import { SPEECH_DURATION_MS, formatSpeech } from './speech';
-import type { GamePlayer, OfficeGame, OfficeGameOptions } from './types';
+import type { GamePlayer, OfficeGame, OfficeGameOptions, PlayerVoice } from './types';
+import { VOICE_BADGES, renderVoiceBadge, type VoiceBadge } from './voice-badge';
 
 /**
  * Adaptador do Phaser 3.90. A arte e as regras ficam nos módulos puros (plano
@@ -68,6 +69,13 @@ const MARKER_TEXTURE: Record<TileMarkerKind, string> = {
   self: 'marker:self',
   blocked: 'marker:blocked',
 };
+
+const VOICE_TEXTURE: Record<VoiceBadge, string> = {
+  muted: 'voice:muted',
+  speaking: 'voice:speaking',
+};
+/** Espaço (px de tela) entre o selo de voz e o nome. */
+const VOICE_GAP = 2;
 
 function labelStyle(isSelf: boolean): Phaser.Types.GameObjects.Text.TextStyle {
   return {
@@ -102,6 +110,8 @@ interface PlayerView {
   frame: string;
   sprite: Phaser.GameObjects.Image;
   label: Phaser.GameObjects.Text;
+  /** Selo de voz, à esquerda do nome. */
+  voice: Phaser.GameObjects.Image;
   bubble: Bubble | null;
   depth: number;
 }
@@ -136,6 +146,7 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
   private readonly players = new Map<string, PlayerView>();
   private sheetSeq = 0;
   private clockOffset = 0;
+  private paused = false;
 
   private zoom: number = DEFAULT_ZOOM;
   private readonly wheel = new WheelZoom();
@@ -171,6 +182,10 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
     for (const f of floorAtlas.frames) tex.add(f.name, 0, f.x, f.y, f.w, f.h);
     for (const kind of Object.keys(MARKER_TEXTURE) as TileMarkerKind[]) {
       scene.textures.addCanvas(MARKER_TEXTURE[kind], pixelsToCanvas(renderTileMarker(kind)));
+    }
+
+    for (const kind of VOICE_BADGES) {
+      scene.textures.addCanvas(VOICE_TEXTURE[kind], pixelsToCanvas(renderVoiceBadge(kind)));
     }
 
     this.floor = this.world(scene.add.blitter(0, 0, FLOOR_TEXTURE).setDepth(DEPTH.floor));
@@ -229,8 +244,9 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
     this.players.clear();
     const game = this.game;
     this.game = null;
-    // O Phaser destrói cenas, texturas e o canvas no próximo passo do loop.
+    // O Phaser destrói cenas, texturas e o canvas no próximo passo do loop: parado, nunca destruiria.
     game?.destroy(true);
+    game?.loop?.wake();
   }
 
   // ---------------------------------------------------------------- mapa
@@ -314,6 +330,9 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
     const label = this.ui(
       scene.add.text(0, 0, p.displayName, labelStyle(isSelf)).setOrigin(0.5, 1),
     );
+    const voice = this.ui(
+      scene.add.image(0, 0, VOICE_TEXTURE.muted).setOrigin(1, 1).setVisible(false),
+    );
     const view: PlayerView = {
       userId: p.userId,
       move: p.move,
@@ -324,6 +343,7 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
       frame,
       sprite,
       label,
+      voice,
       bubble: null,
       depth: Number.NaN,
     };
@@ -344,6 +364,7 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
     this.players.delete(userId);
     this.clearBubble(view);
     view.label.destroy();
+    view.voice.destroy();
     view.sprite.destroy();
     this.scene?.textures.remove(view.textureKey);
     if (view.isSelf && !this.selfView()) this.selfMarker?.setVisible(false);
@@ -368,13 +389,38 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
     const alpha = connected ? 1 : DISCONNECTED_ALPHA;
     view.sprite.setAlpha(alpha);
     view.label.setAlpha(alpha);
+    view.voice.setAlpha(alpha);
     view.bubble?.box.setAlpha(alpha);
+  }
+
+  setPlayerVoice(userId: string, voice: PlayerVoice): void {
+    const image = this.players.get(userId)?.voice;
+    if (!image) return;
+    image.setVisible(voice !== 'on');
+    if (voice !== 'on') image.setTexture(VOICE_TEXTURE[voice]);
+  }
+
+  setPaused(paused: boolean): void {
+    if (this.paused === paused || this.destroyed) return;
+    this.paused = paused;
+    if (paused) {
+      for (const view of this.players.values()) this.clearBubble(view);
+      this.game?.loop.sleep();
+      return;
+    }
+    // Quem andou enquanto isso já está em outro lugar: a câmera vai direto, sem atravessar o mapa.
+    const self = this.selfView();
+    if (self && this.follow) {
+      this.updatePlayer(self, this.now());
+      this.center = { x: self.sprite.x, y: self.sprite.y + FOLLOW_OFFSET_Y };
+    }
+    this.game?.loop.wake();
   }
 
   showSpeech(userId: string, text: string): void {
     const scene = this.scene;
     const view = this.players.get(userId);
-    if (!scene || !view) return;
+    if (!scene || !view || this.paused) return;
     const content = formatSpeech(text);
     if (!content) return;
     this.clearBubble(view);
@@ -461,6 +507,7 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
       view.depth = depth;
       view.sprite.setDepth(depth);
       view.label.setDepth(overlayDepth(sample.position));
+      view.voice.setDepth(overlayDepth(sample.position));
       view.bubble?.box.setDepth(overlayDepth(sample.position) + 0.5);
     }
     const frame = frameKey(direction, walkFrame(sample, now - view.move.startedAt));
@@ -485,6 +532,7 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
     for (const view of this.players.values()) {
       const s = this.toScreen({ x: view.sprite.x, y: view.sprite.y - LABEL_ABOVE_FEET });
       if (view.label.x !== s.x || view.label.y !== s.y) view.label.setPosition(s.x, s.y);
+      view.voice.setPosition(Math.round(s.x - view.label.width / 2) - VOICE_GAP, s.y);
       view.bubble?.box.setPosition(s.x, Math.round(s.y - view.label.height - 3));
     }
   }

@@ -20,10 +20,7 @@ export class ChatGateway {
     @MessageBody() payload: unknown,
   ): Promise<Ack<ChatMessageDto>> {
     return toAck(() =>
-      this.chat.send(
-        { socketId: socket.id, userId: socket.data.user.userId, officeId: socket.data.officeId },
-        payload,
-      ),
+      this.chat.send({ userId: socket.data.user.userId, officeId: socket.data.officeId }, payload),
     );
   }
 }

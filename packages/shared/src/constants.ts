@@ -33,6 +33,12 @@ export const MAP_MAX_SIZE = 64;
 /** Limites de taxa: `points` ações a cada `windowMs`. */
 export const RATE_LIMITS = {
   move: { points: 10, windowMs: 1_000 },
+  /** Por pessoa: abrir outra conexão não zera a conta. */
   chat: { points: 5, windowMs: 5_000 },
+  /** `office:join`, `zone:lock` e `media:state`, somados. */
+  state: { points: 20, windowMs: 5_000 },
   login: { points: 5, windowMs: 60_000 },
+  /** Todos os e-mails tentados de um endereço. Uma empresa inteira pode sair pelo mesmo. */
+  loginIp: { points: 60, windowMs: 60_000 },
+  register: { points: 60, windowMs: 600_000 },
 } as const;

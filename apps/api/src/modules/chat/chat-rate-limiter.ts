@@ -14,20 +14,20 @@ end
 return count
 `;
 
-/** `ratelimit:chat:{socketId}` (docs/EVENTS.md §9). */
-export function chatRateLimitKey(socketId: string): string {
-  return `ratelimit:chat:${socketId}`;
+/** `ratelimit:chat:{userId}` (docs/EVENTS.md §9). */
+export function chatRateLimitKey(userId: string): string {
+  return `ratelimit:chat:${userId}`;
 }
 
-/** Limite de `chat:send`: `RATE_LIMITS.chat` (5 a cada 5 s) por socket. */
+/** Limite de `chat:send`: `RATE_LIMITS.chat` (5 a cada 5 s) por pessoa. */
 @Injectable()
 export class ChatRateLimiter {
   constructor(private readonly redis: RedisService) {}
 
   /** Conta um envio; `false` se passou do limite. Falha do Redis sobe como erro. */
-  async consume(socketId: string): Promise<boolean> {
+  async consume(userId: string): Promise<boolean> {
     const { points, windowMs } = RATE_LIMITS.chat;
-    const count = await this.redis.client.eval(HIT_SCRIPT, 1, chatRateLimitKey(socketId), windowMs);
+    const count = await this.redis.client.eval(HIT_SCRIPT, 1, chatRateLimitKey(userId), windowMs);
     if (typeof count !== 'number') {
       throw new Error(`Resposta inesperada do Redis no limite de chat: ${JSON.stringify(count)}`);
     }

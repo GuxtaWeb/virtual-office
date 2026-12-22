@@ -86,7 +86,7 @@ Código → status HTTP. O mapa é o `ERROR_STATUS` da Task 5; `AppException(cod
 
 ### 1.5 Limite de taxa
 
-`POST /auth/login` segue `RATE_LIMITS.login`: 5 tentativas a cada 60 000 ms, contadas por IP + e-mail no Redis (plano da Fase 2). Acima disso, 429 `RATE_LIMITED`. Os limites de movimento e de chat valem por socket e estão em `docs/EVENTS.md` §11.
+No Redis, por `RATE_LIMITS`. `POST /auth/login`: 5 tentativas por minuto por IP + e-mail (`login`) e 60 por minuto por IP (`loginIp`), para que trocar de e-mail não zere a conta. `POST /auth/register`: 60 a cada 10 minutos por IP (`register`). Uma empresa inteira pode sair pelo mesmo IP, por isso os limites por IP são folgados. Acima deles, 429 `RATE_LIMITED` com `Retry-After`. Os limites dos eventos estão em `docs/EVENTS.md` §11.
 
 ## 2. Endpoints
 
@@ -96,7 +96,7 @@ Rotas relativas à base `/api`. "Tarefa" é o ID em `docs/TASKS.md` que implemen
 
 | #   | Método e rota                           | Auth                                 | Entrada (`@vo/shared`)          | Saída                                        | Erros                                            | Fase | Tarefa   |
 | --- | --------------------------------------- | ------------------------------------ | ------------------------------- | -------------------------------------------- | ------------------------------------------------ | ---- | -------- |
-| 1   | `POST /auth/register`                   | pública                              | corpo `registerInputSchema`     | 201 `AuthResponse` + cookie `vo_refresh`     | 400, 409 `EMAIL_TAKEN`                           | 2    | F2-BE-01 |
+| 1   | `POST /auth/register`                   | pública                              | corpo `registerInputSchema`     | 201 `AuthResponse` + cookie `vo_refresh`     | 400, 409 `EMAIL_TAKEN`, 429 `RATE_LIMITED`       | 2    | F2-BE-01 |
 | 2   | `POST /auth/login`                      | pública                              | corpo `loginInputSchema`        | 200 `AuthResponse` + cookie                  | 401 `INVALID_CREDENTIALS`, 429 `RATE_LIMITED`    | 2    | F2-BE-01 |
 | 3   | `POST /auth/refresh`                    | cookie                               | —                               | 200 `AuthResponse` + cookie novo             | 401 `UNAUTHORIZED`                               | 2    | F2-BE-01 |
 | 4   | `POST /auth/logout`                     | cookie                               | —                               | 204, cookie apagado                          | —                                                | 2    | F2-BE-01 |

@@ -1,12 +1,22 @@
 import { z } from 'zod';
 import { CHAT_MAX_LENGTH, CHAT_PAGE_SIZE } from '../constants.js';
+import { cleanText } from './text.js';
 
 export const CHAT_CHANNELS = ['OFFICE', 'ZONE', 'DM'] as const;
 export type ChatChannel = (typeof CHAT_CHANNELS)[number];
 
-export const chatTextSchema = z.string().trim().min(1, 'mensagem vazia').max(CHAT_MAX_LENGTH);
+export const chatTextSchema = z
+  .string()
+  .overwrite(cleanText)
+  .trim()
+  .min(1, 'mensagem vazia')
+  .max(CHAT_MAX_LENGTH);
 
-const idSchema = z.string().min(1).max(64);
+const idSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[\w:-]+$/, 'id inválido');
 
 /** Em `ZONE`, a mensagem vai para a zona onde quem envia está agora. */
 export const chatSendInputSchema = z.discriminatedUnion('channel', [

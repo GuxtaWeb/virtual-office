@@ -10,7 +10,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 import { testEnv } from '../../testing/test-env.js';
 import { AuthService } from './auth.service.js';
-import { LoginRateLimiter } from './login-rate-limiter.js';
+import { AuthRateLimiter } from './auth-rate-limiter.js';
 import { REFRESH_COOKIE_PATH } from './refresh-cookie.js';
 
 const AUTH_RESPONSE: AuthResponse = {
@@ -77,7 +77,7 @@ function expectRefreshCookieCleared(res: request.Response): void {
 
 describe('AuthController (HTTP, serviços mockados)', () => {
   const auth = { register: vi.fn(), login: vi.fn(), refresh: vi.fn(), logout: vi.fn() };
-  const limiter = { consume: vi.fn() };
+  const limiter = { login: vi.fn(), register: vi.fn() };
   let app: NestExpressApplication;
 
   async function createApp(env = testEnv()): Promise<NestExpressApplication> {
@@ -88,7 +88,7 @@ describe('AuthController (HTTP, serviços mockados)', () => {
       .useValue({})
       .overrideProvider(AuthService)
       .useValue(auth)
-      .overrideProvider(LoginRateLimiter)
+      .overrideProvider(AuthRateLimiter)
       .useValue(limiter)
       .compile();
     const created = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
@@ -105,12 +105,13 @@ describe('AuthController (HTTP, serviços mockados)', () => {
   });
 
   beforeEach(() => {
-    for (const mock of [...Object.values(auth), limiter.consume]) mock.mockReset();
+    for (const mock of [...Object.values(auth), ...Object.values(limiter)]) mock.mockReset();
     auth.register.mockResolvedValue({ auth: AUTH_RESPONSE, refreshToken: ISSUED_TOKEN });
     auth.login.mockResolvedValue({ auth: AUTH_RESPONSE, refreshToken: ISSUED_TOKEN });
     auth.refresh.mockResolvedValue({ auth: AUTH_RESPONSE, refreshToken: ISSUED_TOKEN });
     auth.logout.mockResolvedValue(undefined);
-    limiter.consume.mockResolvedValue({ allowed: true });
+    limiter.login.mockResolvedValue({ allowed: true });
+    limiter.register.mockResolvedValue({ allowed: true });
   });
 
   it('o caminho do cookie acompanha o prefixo global da API', () => {
@@ -170,6 +171,21 @@ describe('AuthController (HTTP, serviços mockados)', () => {
       expect(refreshCookie(res)).toBeUndefined();
     });
 
+    it('acima do limite do endereço → 429 RATE_LIMITED com Retry-After, sem criar a conta', async () => {
+      limiter.register.mockResolvedValue({ allowed: false, retryAfterSec: 540 });
+
+      const res = await request(app.getHttpServer())
+        .post('/api/auth/register')
+        .send({ email: 'carla@exemplo.com', password: 'segredo-forte-1', displayName: 'Carla' })
+        .expect(429);
+
+      expect(res.body).toMatchObject({ code: 'RATE_LIMITED' });
+      expect(res.headers['retry-after']).toBe('540');
+      expect(limiter.register).toHaveBeenCalledWith(expect.stringMatching(/127\.0\.0\.1|::1/));
+      expect(auth.register).not.toHaveBeenCalled();
+      expect(refreshCookie(res)).toBeUndefined();
+    });
+
     it('e-mail já cadastrado → 409 EMAIL_TAKEN, sem cookie', async () => {
       auth.register.mockRejectedValue(new AppException('EMAIL_TAKEN'));
 
@@ -205,16 +221,16 @@ describe('AuthController (HTTP, serviços mockados)', () => {
         .send({ email: ' Ana@Demo.Local ', password: 'demo12345' })
         .expect(200);
 
-      expect(limiter.consume).toHaveBeenCalledWith(expect.any(String), 'ana@demo.local');
-      const [ip] = limiter.consume.mock.calls[0]! as [string, string];
+      expect(limiter.login).toHaveBeenCalledWith(expect.any(String), 'ana@demo.local');
+      const [ip] = limiter.login.mock.calls[0]! as [string, string];
       expect(ip).toMatch(/127\.0\.0\.1|::1/);
-      expect(limiter.consume.mock.invocationCallOrder[0]).toBeLessThan(
+      expect(limiter.login.mock.invocationCallOrder[0]).toBeLessThan(
         auth.login.mock.invocationCallOrder[0]!,
       );
     });
 
     it('acima do limite → 429 RATE_LIMITED com Retry-After, sem conferir a senha', async () => {
-      limiter.consume.mockResolvedValue({ allowed: false, retryAfterSec: 42 });
+      limiter.login.mockResolvedValue({ allowed: false, retryAfterSec: 42 });
 
       const res = await request(app.getHttpServer())
         .post('/api/auth/login')
@@ -253,7 +269,7 @@ describe('AuthController (HTTP, serviços mockados)', () => {
         .send({ email: 'nao-e-email', password: '' })
         .expect(400);
 
-      expect(limiter.consume).not.toHaveBeenCalled();
+      expect(limiter.login).not.toHaveBeenCalled();
       expect(auth.login).not.toHaveBeenCalled();
     });
   });
@@ -376,7 +392,7 @@ describe('AuthController (HTTP, serviços mockados)', () => {
         .set('X-Forwarded-For', '198.51.100.1, 203.0.113.7')
         .send(login)
         .expect(200);
-      expect(limiter.consume).toHaveBeenLastCalledWith('203.0.113.7', login.email);
+      expect(limiter.login).toHaveBeenLastCalledWith('203.0.113.7', login.email);
     });
 
     it('sem proxy na frente, o cabeçalho não vale nada', async () => {
@@ -385,7 +401,7 @@ describe('AuthController (HTTP, serviços mockados)', () => {
         .set('X-Forwarded-For', '203.0.113.7')
         .send(login)
         .expect(200);
-      expect(limiter.consume.mock.lastCall?.[0]).toContain('127.0.0.1');
+      expect(limiter.login.mock.lastCall?.[0]).toContain('127.0.0.1');
     });
   });
 });

@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import type { AvatarAppearance } from '../avatar.js';
 import { officeMapSchema, type OfficeMapData } from '../map.js';
+import { nameSchema } from './text.js';
 
 export const OFFICE_ROLES = ['OWNER', 'ADMIN', 'MEMBER'] as const;
 export type OfficeRole = (typeof OFFICE_ROLES)[number];
 
-export const officeNameSchema = z.string().trim().min(2).max(48);
+export const officeNameSchema = nameSchema(2, 48);
 
 export const createOfficeInputSchema = z.object({ name: officeNameSchema });
 export type CreateOfficeInput = z.infer<typeof createOfficeInputSchema>;

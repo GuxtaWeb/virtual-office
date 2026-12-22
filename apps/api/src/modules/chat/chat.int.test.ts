@@ -13,9 +13,11 @@ import { TokenService } from '../../common/auth/token.service.js';
 import type { TypedSocket } from '../../common/realtime/realtime-emitter.service.js';
 import { rooms } from '../../common/realtime/rooms.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { RedisService } from '../../infra/redis/redis.service.js';
 import { AppIoAdapter } from '../../infra/socket/app-io.adapter.js';
 import { loadIntegrationEnv } from '../../testing/integration-env.js';
 import { PresenceReader } from '../realtime/presence.reader.js';
+import { chatRateLimitKey } from './chat-rate-limiter.js';
 
 // Postgres e Redis reais, sempre no banco de teste (DATABASE_URL_TEST e REDIS_URL_TEST).
 const env = loadIntegrationEnv();
@@ -105,6 +107,7 @@ describe('Chat contra Postgres, Redis e Socket.IO reais', () => {
   afterEach(async () => {
     for (const client of clients.splice(0)) client.socket.disconnect();
     zones.clear();
+    await app.get(RedisService).client.del(USERS.map(chatRateLimitKey));
     await prisma.chatMessage.deleteMany({ where: { officeId: OFFICE } });
   });
 
@@ -218,7 +221,7 @@ describe('Chat contra Postgres, Redis e Socket.IO reais', () => {
     expect(await prisma.chatMessage.count({ where: { officeId: OFFICE } })).toBe(0);
   });
 
-  it('limite de taxa por socket → RATE_LIMITED', async () => {
+  it('limite de taxa por pessoa → RATE_LIMITED, mesmo por outra conexão', async () => {
     const ana = await connect(ANA);
     for (let i = 0; i < RATE_LIMITS.chat.points; i++) {
       await sendOk(ana, { channel: 'OFFICE', text: `m${i}` });
@@ -228,7 +231,11 @@ describe('Chat contra Postgres, Redis e Socket.IO reais', () => {
       error: { code: 'RATE_LIMITED' },
     });
     const other = await connect(ANA);
-    await sendOk(other, { channel: 'OFFICE', text: 'outro socket' });
+    await expect(send(other, { channel: 'OFFICE', text: 'outra conexão' })).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'RATE_LIMITED' },
+    });
+    await sendOk(await connect(BRUNO), { channel: 'OFFICE', text: 'outra pessoa' });
   });
 
   it('histórico: mais novas primeiro, paginado por before e limit, com o nome de quem enviou', async () => {

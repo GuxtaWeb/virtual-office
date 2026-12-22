@@ -20,8 +20,8 @@ import type { Request, Response } from 'express';
 import { AppException } from '../../common/errors/app-exception.js';
 import { ZodPipe } from '../../common/validation/zod.js';
 import { ENV, type Env } from '../../config/env.js';
+import { AuthRateLimiter, type AuthAttempt } from './auth-rate-limiter.js';
 import { AuthService } from './auth.service.js';
-import { LoginRateLimiter } from './login-rate-limiter.js';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './refresh-cookie.js';
 import type { SessionMeta } from './sessions.service.js';
 
@@ -36,13 +36,13 @@ export class AuthController {
 
   constructor(
     private readonly auth: AuthService,
-    private readonly loginLimiter: LoginRateLimiter,
+    private readonly limiter: AuthRateLimiter,
     @Inject(ENV) env: Env,
   ) {
     this.secureCookie = env.WEB_ORIGIN.startsWith('https:');
   }
 
-  /** 201 `AuthResponse` + cookie. 409 `EMAIL_TAKEN`. */
+  /** 201 `AuthResponse` + cookie. 409 `EMAIL_TAKEN`, 429 `RATE_LIMITED` (com `Retry-After`). */
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   @Header('Cache-Control', 'no-store')
@@ -51,6 +51,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponse> {
+    requireAllowed(await this.limiter.register(clientIp(req)), res);
     const issued = await this.auth.register(input, sessionMeta(req));
     setRefreshCookie(res, issued.refreshToken, this.secureCookie);
     return issued.auth;
@@ -65,11 +66,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponse> {
-    const attempt = await this.loginLimiter.consume(clientIp(req), input.email);
-    if (!attempt.allowed) {
-      res.setHeader('Retry-After', String(attempt.retryAfterSec));
-      throw new AppException('RATE_LIMITED');
-    }
+    requireAllowed(await this.limiter.login(clientIp(req), input.email), res);
     const issued = await this.auth.login(input, sessionMeta(req));
     setRefreshCookie(res, issued.refreshToken, this.secureCookie);
     return issued.auth;
@@ -107,7 +104,13 @@ export class AuthController {
   }
 }
 
-/** IP de quem chama, para o limite de login. Atrás de um proxy, é o que ele viu (`TRUST_PROXY`). */
+function requireAllowed(attempt: AuthAttempt, res: Response): void {
+  if (attempt.allowed) return;
+  res.setHeader('Retry-After', String(attempt.retryAfterSec));
+  throw new AppException('RATE_LIMITED');
+}
+
+/** IP de quem chama, para os limites de entrada. Atrás de um proxy, é o que ele viu (`TRUST_PROXY`). */
 function clientIp(req: Request): string {
   return req.ip ?? req.socket.remoteAddress ?? 'desconhecido';
 }

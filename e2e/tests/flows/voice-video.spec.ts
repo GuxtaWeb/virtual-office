@@ -129,7 +129,13 @@ test('câmera: bolha para quem está perto e, na sala privada, reunião com a te
 
   // Com a reunião na frente, as teclas não andam: ninguém sai da sala sem ver.
   for (let i = 0; i < 3; i++) await ana.page.keyboard.press('KeyA');
-  await bruno.page.getByRole('button', { name: 'Ver o mapa' }).click();
+  // E o jogo, que ninguém vê, para de desenhar até a pessoa pedir o mapa.
+  // O LiveKit junta por até 3 s os avisos de quem entra sem transmitir nada, como a Ana.
+  const showMap = bruno.page.getByRole('button', { name: 'Ver o mapa' });
+  await expect(showMap).toBeVisible();
+  expect(await bruno.isDrawing()).toBe(false);
+  await showMap.click();
+  expect(await bruno.isDrawing()).toBe(true);
   await bruno.expectToSee(ana);
 
   await bruno.press('Sair da sala');

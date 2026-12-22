@@ -18,7 +18,7 @@ end
 return { count, ttl }
 `;
 
-export type LoginAttempt = { allowed: true } | { allowed: false; retryAfterSec: number };
+export type AuthAttempt = { allowed: true } | { allowed: false; retryAfterSec: number };
 
 /**
  * Chave do limite de login: `ratelimit:login:{id}` (docs/EVENTS.md §9), com `id` = sha256
@@ -28,24 +28,35 @@ export function loginRateLimitKey(ip: string, email: string): string {
   return `ratelimit:login:${sha256(`${ip}\n${email}`)}`;
 }
 
+/** Chave dos limites que contam só o endereço, também sem guardá-lo em claro. */
+export function authIpRateLimitKey(scope: 'loginIp' | 'register', ip: string): string {
+  return `ratelimit:${scope}:${sha256(ip)}`;
+}
+
 /**
- * Limite de `POST /auth/login`: `RATE_LIMITS.login` (5 tentativas a cada 60 s) por IP + e-mail.
- * Conta toda tentativa, certa ou errada (docs/API.md §1.5). Se o Redis falhar, o erro sobe
- * e o login responde 500: sem o contador, a API não libera tentativas às cegas.
+ * Limites do login e do cadastro (docs/API.md §1.5). Contam toda tentativa, certa ou errada. Se o
+ * Redis falhar, o erro sobe e a rota responde 500: sem o contador, a API não libera tentativas às
+ * cegas.
  */
 @Injectable()
-export class LoginRateLimiter {
+export class AuthRateLimiter {
   constructor(private readonly redis: RedisService) {}
 
-  async consume(ip: string, email: string): Promise<LoginAttempt> {
-    const { points, windowMs } = RATE_LIMITS.login;
-    const reply = await this.redis.client.eval(
-      HIT_SCRIPT,
-      1,
-      loginRateLimitKey(ip, email),
-      windowMs,
+  /** Primeiro o endereço (muitos e-mails do mesmo lugar), depois o par endereço + e-mail. */
+  async login(ip: string, email: string): Promise<AuthAttempt> {
+    const byIp = await this.hit('loginIp', authIpRateLimitKey('loginIp', ip));
+    return byIp.allowed ? this.hit('login', loginRateLimitKey(ip, email)) : byIp;
+  }
+
+  register(ip: string): Promise<AuthAttempt> {
+    return this.hit('register', authIpRateLimitKey('register', ip));
+  }
+
+  private async hit(scope: 'login' | 'loginIp' | 'register', key: string): Promise<AuthAttempt> {
+    const { points, windowMs } = RATE_LIMITS[scope];
+    const [count, remainingMs] = parseHit(
+      await this.redis.client.eval(HIT_SCRIPT, 1, key, windowMs),
     );
-    const [count, remainingMs] = parseHit(reply);
     if (count <= points) return { allowed: true };
     return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(remainingMs / 1000)) };
   }
@@ -60,5 +71,5 @@ function parseHit(reply: unknown): [count: number, remainingMs: number] {
   ) {
     return [reply[0] as number, reply[1] as number];
   }
-  throw new Error(`Resposta inesperada do Redis no limite de login: ${JSON.stringify(reply)}`);
+  throw new Error(`Resposta inesperada do Redis no limite de entrada: ${JSON.stringify(reply)}`);
 }
