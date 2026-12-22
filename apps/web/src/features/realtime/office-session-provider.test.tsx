@@ -83,7 +83,7 @@ describe('OfficeSessionProvider', () => {
     expect(screen.getByText('joined | Escritório Demo | ana,bruno')).toBeTruthy();
   });
 
-  it('ao desmontar, desliga o socket', async () => {
+  it('ao desmontar, avisa a saída e desliga o socket', async () => {
     const { unmount } = render(
       <OfficeSessionProvider officeId="office-1">
         <Probe />
@@ -92,6 +92,7 @@ describe('OfficeSessionProvider', () => {
     const socket = sockets.at(-1)!;
     await act(async () => socket.serverConnect());
     unmount();
+    await act(async () => void socket.respond('office:leave', { ok: true, data: null }));
     expect(socket.connected).toBe(false);
   });
 });

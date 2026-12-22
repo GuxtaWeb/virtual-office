@@ -14,6 +14,7 @@ import { ApiError } from '@/lib/api';
 import { FakeSocket } from './fake-socket';
 import {
   JOIN_RETRY_MS,
+  LEAVE_TIMEOUT_MS,
   OfficeSessionStore,
   TOKEN_CHECK_MS,
   ZONE_TICK_MS,
@@ -336,15 +337,45 @@ describe('OfficeSessionStore: queda, reconexão e outra aba', () => {
     socket.serverConnect();
     expect(socket.pending('office:join')).toHaveLength(0);
   });
+});
 
-  it('stop desliga o socket e para de atualizar', async () => {
+describe('OfficeSessionStore: sair da página', () => {
+  it('stop para de atualizar, avisa com office:leave e só desliga depois da resposta', async () => {
     await joined();
     const listener = vi.fn();
     store.subscribe(listener);
     store.stop();
-    expect(socket.connected).toBe(false);
     socket.serverEmit('player:left', { userId: 'bruno' });
     expect(listener).not.toHaveBeenCalled();
+    expect(socket.pending('office:leave').map((sent) => sent.payload)).toEqual([{}]);
+    // Desligar antes perderia o aviso: o Socket.IO ignora o que chega junto com a desconexão.
+    expect(socket.connected).toBe(true);
+
+    socket.respond('office:leave', { ok: true, data: null });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(socket.connected).toBe(false);
+  });
+
+  it('desliga mesmo se o servidor não responder ao office:leave', async () => {
+    await joined();
+    store.stop();
+    await vi.advanceTimersByTimeAsync(LEAVE_TIMEOUT_MS);
+    expect(socket.connected).toBe(false);
+  });
+
+  it('sem conexão não há a quem avisar: só desliga, para não reconectar', () => {
+    store.start();
+    store.stop();
+    expect(socket.pending('office:leave')).toHaveLength(0);
+    expect(socket.disconnectCalls).toBe(1);
+  });
+
+  it('com o escritório já em outra aba, sai sem tirar a outra aba de lá', async () => {
+    await joined();
+    socket.serverEmit('session:replaced', {});
+    store.stop();
+    expect(socket.pending('office:leave')).toHaveLength(0);
+    expect(socket.connected).toBe(false);
   });
 });
 

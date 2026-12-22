@@ -62,6 +62,8 @@ export const TOKEN_CHECK_MS = 10_000;
 export const TOKEN_RETRY_MS = 15_000;
 /** Intervalo do recálculo de `selfZoneId` enquanto o próprio avatar anda. */
 export const ZONE_TICK_MS = 100;
+/** Ao sair da página, espera no máximo isso pela resposta do `office:leave` antes de desligar. */
+export const LEAVE_TIMEOUT_MS = 1_000;
 
 interface State {
   status: OfficeSessionStatus;
@@ -137,6 +139,10 @@ export class OfficeSessionStore {
     if (socket.connected) this.onConnect();
   }
 
+  /**
+   * Sai da página do escritório. Quem está dentro avisa com `office:leave`, para sumir na hora;
+   * F5, aba fechada e queda de rede não passam por aqui e ficam com a tolerância de 30 s.
+   */
   stop(): void {
     if (!this.running) return;
     this.running = false;
@@ -145,10 +151,16 @@ export class OfficeSessionStore {
     for (const timer of [this.zoneTimer, this.tokenTimer]) if (timer) clearInterval(timer);
     if (this.joinRetry) clearTimeout(this.joinRetry);
     this.zoneTimer = this.tokenTimer = this.joinRetry = null;
-    if (socket) {
-      socket.removeAllListeners();
+    if (!socket) return;
+    socket.removeAllListeners();
+    if (!socket.connected || this.replaced) {
       socket.disconnect();
+      return;
     }
+    // Só desliga depois da resposta: o Socket.IO ignora um evento que chega junto com a desconexão.
+    void emitWithAck(socket, 'office:leave', {}, LEAVE_TIMEOUT_MS)
+      .catch(() => undefined)
+      .then(() => socket.disconnect());
   }
 
   subscribe = (listener: () => void): (() => void) => {

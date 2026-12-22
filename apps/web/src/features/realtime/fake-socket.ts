@@ -17,6 +17,7 @@ export class FakeSocket {
   id = 'fake-socket';
   connected = false;
   connectCalls = 0;
+  disconnectCalls = 0;
   readonly sent: Sent[] = [];
   private readonly listeners = new Map<string, Set<Listener>>();
 
@@ -52,6 +53,7 @@ export class FakeSocket {
   }
 
   disconnect(): this {
+    this.disconnectCalls++;
     const was = this.connected;
     this.connected = false;
     if (was) this.fire('disconnect', 'io client disconnect');
