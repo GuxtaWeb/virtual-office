@@ -25,7 +25,7 @@
     "services:up": "docker compose up -d --wait",
     "services:down": "docker compose down",
     "db:migrate": "npm run migrate:deploy -w @vo/db",
-    "db:seed": "turbo run seed"
+    "db:seed": "turbo run seed --filter=@vo/db"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
