@@ -234,6 +234,21 @@ describe('AvatarEditor — salvar e aleatório', () => {
     expect(screen.getByText('Avatar salvo!')).toBeTruthy();
   });
 
+  it('mudar o avatar durante o envio não anuncia como salva a mudança que ficou de fora', async () => {
+    await renderReady();
+    let finish!: (user: UserDto) => void;
+    apiMock.mockReturnValueOnce(new Promise<UserDto>((resolve) => (finish = resolve)));
+    fireEvent.click(button('Salvar'));
+    fireEvent.click(button('Tom 2'));
+    await act(async () => finish(USER));
+    expect(screen.queryByText('Avatar salvo!')).toBeNull();
+    expect(pressed('Tom de pele')).toEqual(['Tom 2']);
+
+    fireEvent.click(button('Salvar'));
+    expect(await screen.findByText('Avatar salvo!')).toBeTruthy();
+    expect(putCalls()[1]![1]!.body).toEqual({ ...AVATAR, skin: 'skin-2' });
+  });
+
   it('mostra o erro da API ao salvar e mantém as escolhas', async () => {
     await renderReady();
     fireEvent.click(button('Tom 1'));

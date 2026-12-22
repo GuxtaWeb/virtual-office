@@ -20,7 +20,11 @@ type Load =
   | { status: 'error'; unauthorized: boolean; message: string }
   | { status: 'ready' };
 
-type Save = { status: 'idle' | 'saving' | 'saved' } | { status: 'error'; message: string };
+type Save =
+  | { status: 'idle' | 'saved' }
+  /** `changed`: a aparência mudou depois do envio, então a resposta não vale para a atual. */
+  | { status: 'saving'; changed: boolean }
+  | { status: 'error'; message: string };
 
 const messageOf = (err: unknown, fallback: string) =>
   err instanceof ApiError ? err.message : fallback;
@@ -58,7 +62,9 @@ export function AvatarEditor() {
 
   function change(next: AvatarAppearance) {
     setAppearance(next);
-    setSave((current) => (current.status === 'saving' ? current : { status: 'idle' }));
+    setSave((current) =>
+      current.status === 'saving' ? { status: 'saving', changed: true } : { status: 'idle' },
+    );
   }
 
   async function onSave() {
@@ -67,11 +73,13 @@ export function AvatarEditor() {
       setSave({ status: 'error', message: 'Esta combinação não é válida.' });
       return;
     }
-    setSave({ status: 'saving' });
+    setSave({ status: 'saving', changed: false });
     try {
       const user = await api<UserDto>('/me/avatar', { method: 'PUT', body: parsed.data });
       useSession.getState().setUser(user);
-      setSave({ status: 'saved' });
+      setSave((current) => ({
+        status: current.status === 'saving' && current.changed ? 'idle' : 'saved',
+      }));
     } catch (err) {
       setSave({ status: 'error', message: messageOf(err, 'Não foi possível salvar o avatar.') });
     }
