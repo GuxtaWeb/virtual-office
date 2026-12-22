@@ -33,6 +33,21 @@ const SPEECH_WHITE: Rgb = [250, 250, 250];
 /** Fundo do selo de quem fala: quase opaco, com um pouco do que há atrás. */
 const SPEAKING_BADGE: { min: Rgb; max: Rgb } = { min: [15, 120, 105], max: [50, 160, 150] };
 const WHITE: Rgb = [255, 255, 255];
+/** Quem perdeu a conexão é desenhado translúcido, com esta opacidade. */
+const DROPPED_ALPHA = 0.45;
+/** O piso da Recepção. Sem o rejunte: sobre ele, o laranja translúcido ficaria da cor da pele. */
+const RECEPTION_FLOOR: { min: Rgb; max: Rgb } = { min: [226, 222, 213], max: [244, 240, 232] };
+
+function rgbOf(color: ClothColorId): Rgb {
+  const hex = Number.parseInt(CLOTH_COLORS[color].slice(1), 16);
+  return [hex >> 16, (hex >> 8) & 255, hex & 255];
+}
+
+/** `front` desenhada com esta opacidade sobre `back`. */
+function mix(front: Rgb, back: Rgb, alpha: number): Rgb {
+  const channel = (i: 0 | 1 | 2) => front[i] * alpha + back[i] * (1 - alpha);
+  return [channel(0), channel(1), channel(2)];
+}
 
 /**
  * O escritório como uma pessoa o vê e ouve: HUD, chat, voz, vídeo e o canvas do jogo.
@@ -101,7 +116,11 @@ export class OfficeScreen {
 
   // ---------------------------------------------------------------- mapa
 
-  /** Clica no tile. Quem precisa saber que a pessoa chegou usa `expectToSee` na tela de outra. */
+  /**
+   * Clica no tile. Quem precisa saber que a pessoa chegou usa `expectToSee` na tela de outra. Para
+   * clicar de novo, use na tela dela mesma: a câmera ainda pode estar andando, e o clique cairia no
+   * tile vizinho.
+   */
   async walkTo(tile: TilePos): Promise<void> {
     const { x, y } = await this.feetOf(tile);
     await this.page.mouse.click(x, y);
@@ -116,22 +135,49 @@ export class OfficeScreen {
     // O jogo só aplica o zoom num quadro seguinte. Em 2x, o braço do próprio avatar passa de onde
     // ele cabe em 1x.
     const arm = { x: width / 2 - 20, y: height / 2 - 10, width: 8, height: 30 };
-    await expect.poll(() => this.countColor(arm, this.shirt), 'zoom de 1x').toBe(0);
+    const shirt = rgbOf(this.shirt);
+    await expect.poll(() => this.countPixels(arm, shirt, shirt), 'zoom de 1x').toBe(0);
     this.zoom = 1;
   }
 
   /** `true` se esta pessoa vê agora o avatar de `other` parado ou passando em `tile`. */
   async sees(other: OfficeScreen, tile: TilePos = other.at): Promise<boolean> {
+    const shirt = rgbOf(other.shirt);
+    return this.seesTorso(tile, shirt, shirt);
+  }
+
+  /** `true` se esta pessoa vê `other` translúcido em `tile`, que tem de ser da Recepção. */
+  async seesDropped(other: OfficeScreen, tile: TilePos = other.at): Promise<boolean> {
+    const shirt = rgbOf(other.shirt);
+    const over = (floor: Rgb) => mix(shirt, floor, DROPPED_ALPHA);
+    return this.seesTorso(tile, over(RECEPTION_FLOOR.min), over(RECEPTION_FLOOR.max));
+  }
+
+  /** `true` se há, em `tile`, um tronco com a camisa entre as cores `min` e `max`. */
+  private async seesTorso(tile: TilePos, min: Rgb, max: Rgb): Promise<boolean> {
     const { x, y } = await this.feetOf(tile);
     const z = this.zoom;
-    // Só o tronco: de 15 a 33 px de mundo acima dos pés, sem pegar cabelo nem calça.
+    // De 15 a 33 px de mundo acima dos pés, sem pegar cabelo nem calça.
     const torso = { x: x - 11 * z, y: y - 33 * z, width: 22 * z, height: 18 * z };
-    return (await this.countColor(torso, other.shirt)) >= 25 * z * z;
+    return (await this.countPixels(torso, min, max)) >= 25 * z * z;
   }
 
   async expectToSee(other: OfficeScreen, tile: TilePos = other.at): Promise<void> {
     await expect
       .poll(() => this.sees(other, tile), `avatar (${other.shirt}) em ${tile.x},${tile.y}`)
+      .toBe(true);
+  }
+
+  /**
+   * Espera `other` aparecer translúcido: caiu, e o lugar dele está guardado. A API leva 3 s para
+   * avisar a queda, para a troca de token não piscar na tela de ninguém, e guarda o lugar por 30 s.
+   */
+  async expectToSeeDropped(other: OfficeScreen, tile: TilePos = other.at): Promise<void> {
+    await expect
+      .poll(
+        () => this.seesDropped(other, tile),
+        `${other.shirt} translúcido em ${tile.x},${tile.y}`,
+      )
       .toBe(true);
   }
 
@@ -171,12 +217,6 @@ export class OfficeScreen {
           );
     if (hidden) throw new Error(`O tile ${tile.x},${tile.y} está ${hidden}: escolha outro.`);
     return { x, y };
-  }
-
-  private countColor(clip: Box, color: ClothColorId): Promise<number> {
-    const hex = Number.parseInt(CLOTH_COLORS[color].slice(1), 16);
-    const rgb: Rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
-    return this.countPixels(clip, rgb, rgb);
   }
 
   /** Pixels da área com cada canal entre `min` e `max`. */

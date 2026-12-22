@@ -25,6 +25,7 @@ test('a voz chega de verdade, mais baixa com a distância, e de longe não chega
 
   await bruno.walkTo({ x: 22, y: 20 }); // a 5 tiles
   await ana.expectToHear(bruno, 0.4);
+  await bruno.expectToSee(ana);
   await bruno.walkTo({ x: 12, y: 20 }); // no Lounge, a 15
   await ana.expectNotToReceive(bruno);
 
@@ -105,6 +106,7 @@ test('quem saiu da sala privada e insiste com o token antigo não volta a ouvir'
   third.leave();
 
   // Para quem está no lugar certo, a conversa continua.
+  await ana.expectToSee(bruno);
   await ana.walkTo(IN_THE_CORNER);
   await ana.expectZone(BOREAL);
   await ana.expectToHear(bruno, 1);
@@ -120,6 +122,7 @@ test('câmera: bolha para quem está perto e, na sala privada, reunião com a te
   await bruno.walkTo({ x: 27, y: 15 }); // a 5 tiles: ainda se ouve, mas não se vê
   await expect(nearby).toHaveCount(0);
   await ana.expectToSee(bruno);
+  await bruno.expectToSee(ana);
 
   await bruno.walkTo(BY_THE_DOOR);
   await ana.walkTo(IN_THE_CORNER);
@@ -156,6 +159,7 @@ test('servidor de voz fora do ar: um aviso, o escritório segue, e a voz volta s
   const notice = ana.mediaBar.getByRole('status').filter({ hasText: /voz/i });
   await expect(notice).toBeVisible();
 
+  await ana.expectToSee(bruno);
   await ana.walkTo({ x: 24, y: 20 });
   await bruno.expectToSee(ana);
   await ana.say('Sem voz, mas sigo aqui');

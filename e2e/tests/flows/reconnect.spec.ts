@@ -18,7 +18,7 @@ test('quem perde a rede é avisado e, na volta, continua no mesmo lugar e vê o 
   await expect(bruno.messageInput).toBeDisabled();
   await ana.say('Bruno, você caiu?');
   await ana.walkTo({ x: 27, y: 22 });
-  await ana.expectToSee(bruno); // a tolerância é de 30 s
+  await ana.expectToSeeDropped(bruno);
 
   await bruno.page.context().setOffline(false);
   await bruno.expectConnected();
