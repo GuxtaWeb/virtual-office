@@ -4,8 +4,14 @@ import { fileURLToPath } from 'node:url';
 /** Raiz do monorepo. */
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
+/**
+ * `E2E_URL=https://localhost`: roda contra uma instalação que já está no ar, com a web e a API no
+ * mesmo endereço. Os testes criam contas: nunca aponte para a que as pessoas usam.
+ */
+export const RUNNING_URL = process.env.E2E_URL?.replace(/\/$/, '');
+
 /** `E2E_WITH_API=1`: roda também os testes de `tests/flows`, com API, Postgres e Redis reais. */
-export const WITH_API = process.env.E2E_WITH_API === '1';
+export const WITH_API = process.env.E2E_WITH_API === '1' || RUNNING_URL !== undefined;
 
 /**
  * Com API, o E2E usa portas, banco e índice do Redis só dele. Assim não toca nos dados de
@@ -18,8 +24,8 @@ export const API_PORT = 4100;
  * navegador, e o teste de queda não veria o que acontece em produção.
  */
 const HOST = WITH_API ? '127.0.0.1' : 'localhost';
-export const WEB_URL = `http://${HOST}:${WEB_PORT}`;
-export const API_URL = `http://${HOST}:${API_PORT}`;
+export const WEB_URL = RUNNING_URL ?? `http://${HOST}:${WEB_PORT}`;
+export const API_URL = RUNNING_URL ?? `http://${HOST}:${API_PORT}`;
 
 const rootEnvFile = fileURLToPath(new URL('../../.env', import.meta.url));
 if (existsSync(rootEnvFile)) process.loadEnvFile(rootEnvFile);
