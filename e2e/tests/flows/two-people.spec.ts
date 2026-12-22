@@ -20,25 +20,32 @@ test('Ana e Bruno entram no Escritório Demo e cada um vê o outro andar @local'
     logIn(browser, 'ana@demo.local', 'teal'),
     logIn(browser, 'bruno@demo.local', 'orange'),
   ]);
-  await ana.enter('Escritório Demo');
-  await bruno.enter('Escritório Demo', BESIDE_SPAWN);
-  await Promise.all([ana.zoomOut(), bruno.zoomOut()]);
-  await ana.expectToSee(bruno);
-  await bruno.expectToSee(ana);
+  try {
+    await ana.enter('Escritório Demo');
+    await bruno.enter('Escritório Demo', BESIDE_SPAWN);
+    await Promise.all([ana.zoomOut(), bruno.zoomOut()]);
+    await ana.expectToSee(bruno);
+    await bruno.expectToSee(ana);
 
-  // Pelo teclado, depois de usar o chat: as teclas têm de continuar andando.
-  await bruno.openTab('Geral');
-  await bruno.page.keyboard.press('KeyW');
-  bruno.at = { x: BESIDE_SPAWN.x, y: BESIDE_SPAWN.y - 1 };
-  await ana.expectToSee(bruno);
+    // Pelo teclado, depois de usar o chat: as teclas têm de continuar andando.
+    await bruno.openTab('Geral');
+    await bruno.page.keyboard.press('KeyW');
+    bruno.at = { x: BESIDE_SPAWN.x, y: BESIDE_SPAWN.y - 1 };
+    await ana.expectToSee(bruno);
 
-  // Pelo clique. São 15 tiles, quase 4 s: Ana sai de onde estava bem antes de chegar.
-  const lounge = { x: 12, y: 20 };
-  await ana.walkTo(lounge);
-  await bruno.expectNotToSee(ana, SPAWN);
-  expect(await bruno.sees(ana, lounge)).toBe(false);
-  await bruno.expectToSee(ana, lounge);
-  await ana.expectZone('Lounge');
+    // Pelo clique. São 15 tiles, quase 4 s: Bruno a vê andar, não pular. Mede o tempo, e não onde ela
+    // está num instante: numa máquina lenta, a foto da tela sai tarde.
+    const lounge = { x: 12, y: 20 };
+    const start = Date.now();
+    await ana.walkTo(lounge);
+    await bruno.expectNotToSee(ana, SPAWN);
+    await bruno.expectToSee(ana, lounge);
+    expect(Date.now() - start).toBeGreaterThan(3000);
+    await ana.expectZone('Lounge');
+  } finally {
+    // As contas são fixas: quem só cai volta para onde estava, e a nova tentativa começaria errada.
+    await Promise.allSettled([ana.leave(), bruno.leave()]);
+  }
 });
 
 test('mensagem no Geral aparece para os dois, no painel e no balão, sempre como texto', async ({

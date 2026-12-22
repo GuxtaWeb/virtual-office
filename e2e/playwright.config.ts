@@ -24,8 +24,9 @@ export default defineConfig({
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
   reporter: isCI ? 'github' : 'list',
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  // O CI não tem placa de vídeo: uma foto da tela do jogo leva segundos, às vezes mais de dez.
+  timeout: isCI ? 180_000 : 60_000,
+  expect: { timeout: isCI ? 40_000 : 10_000 },
   use: {
     baseURL: WEB_URL,
     // Numa pilha de teste em `localhost`, o certificado é do próprio Caddy.
