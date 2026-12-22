@@ -6,7 +6,7 @@ import {
   type OnGatewayDisconnect,
   type OnGatewayInit,
 } from '@nestjs/websockets';
-import { clientEventSchemas, type Ack, type OfficeSnapshot } from '@vo/shared';
+import { clientEventSchemas, type Ack, type MoveState, type OfficeSnapshot } from '@vo/shared';
 import { toAck } from '../../common/realtime/ack.js';
 import type { TypedServer, TypedSocket } from '../../common/realtime/realtime-emitter.service.js';
 import { parseOrThrow } from '../../common/validation/zod.js';
@@ -50,6 +50,26 @@ export class RealtimeGateway
       parseOrThrow(clientEventSchemas['office:leave'], payload);
       return this.realtime.leave(socket);
     });
+  }
+
+  @SubscribeMessage('player:move')
+  move(
+    @ConnectedSocket() socket: TypedSocket,
+    @MessageBody() payload: unknown,
+  ): Promise<Ack<{ move: MoveState }>> {
+    return toAck(() =>
+      this.realtime.move(socket, parseOrThrow(clientEventSchemas['player:move'], payload)),
+    );
+  }
+
+  @SubscribeMessage('zone:lock')
+  zoneLock(
+    @ConnectedSocket() socket: TypedSocket,
+    @MessageBody() payload: unknown,
+  ): Promise<Ack<{ zoneId: string; locked: boolean }>> {
+    return toAck(() =>
+      this.realtime.setZoneLock(socket, parseOrThrow(clientEventSchemas['zone:lock'], payload)),
+    );
   }
 
   @SubscribeMessage('media:state')

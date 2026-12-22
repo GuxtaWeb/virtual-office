@@ -4,9 +4,12 @@ import { OfficeMapService } from '../../common/maps/office-map.service.js';
 import { decodeRecord, encodeRecord, isExpired, type PresenceRecord } from './presence-record.js';
 import { PresenceReader } from './presence.reader.js';
 import {
+  REALTIME_CLOCK,
   REALTIME_OPTIONS,
   REALTIME_STORE,
+  SYSTEM_CLOCK,
   realtimeKeys,
+  type RealtimeClock,
   type RealtimeOptions,
 } from './realtime.constants.js';
 import type { RealtimeStore } from './realtime-store.js';
@@ -44,6 +47,7 @@ export class PresenceService extends PresenceReader {
     @Inject(REALTIME_STORE) private readonly store: RealtimeStore,
     private readonly maps: OfficeMapService,
     @Inject(REALTIME_OPTIONS) private readonly options: RealtimeOptions,
+    @Inject(REALTIME_CLOCK) private readonly clock: RealtimeClock = SYSTEM_CLOCK,
   ) {
     super();
   }
@@ -52,17 +56,19 @@ export class PresenceService extends PresenceReader {
 
   async getPlayer(officeId: string, userId: string): Promise<PlayerState | null> {
     const record = await this.getRecord(officeId, userId);
-    return record && !isExpired(record, Date.now(), this.options.graceMs) ? record.player : null;
+    return record && !isExpired(record, this.clock.now(), this.options.graceMs)
+      ? record.player
+      : null;
   }
 
   async listPlayers(officeId: string): Promise<PlayerState[]> {
-    return this.livePlayers(await this.listRecords(officeId), Date.now());
+    return this.livePlayers(await this.listRecords(officeId), this.clock.now());
   }
 
   async getCurrentZoneId(
     officeId: string,
     userId: string,
-    now: number = Date.now(),
+    now: number = this.clock.now(),
   ): Promise<string | null> {
     const player = await this.getPlayer(officeId, userId);
     if (!player) return null;
@@ -73,7 +79,7 @@ export class PresenceService extends PresenceReader {
   async listUsersInZone(
     officeId: string,
     zoneId: string,
-    now: number = Date.now(),
+    now: number = this.clock.now(),
   ): Promise<string[]> {
     const players = await this.listPlayers(officeId);
     if (players.length === 0) return [];

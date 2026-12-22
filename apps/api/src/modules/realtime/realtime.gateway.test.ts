@@ -3,14 +3,21 @@ import { Test } from '@nestjs/testing';
 import {
   DEFAULT_AVATAR,
   MEDIA_OFF,
+  MS_PER_TILE,
+  RATE_LIMITS,
   createDefaultOfficeMap,
+  finalTile,
+  moveDurationMs,
   randomAvatar,
+  sampleMove,
   type Ack,
+  type MoveState,
   type OfficeMapData,
   type OfficeRole,
   type OfficeSnapshot,
   type PlayerState,
   type ServerToClientEvents,
+  type TilePos,
 } from '@vo/shared';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -25,11 +32,13 @@ import { MemoryRealtimeStore } from './memory-realtime-store.js';
 import { PresenceReader } from './presence.reader.js';
 import {
   DEFAULT_REALTIME_OPTIONS,
+  REALTIME_CLOCK,
   REALTIME_OPTIONS,
   REALTIME_STORE,
   type RealtimeOptions,
 } from './realtime.constants.js';
 import { RealtimeModule } from './realtime.module.js';
+import { ZoneLockService } from './zone-lock.service.js';
 
 // ---------------------------------------------------------------- fixtures
 
@@ -104,6 +113,27 @@ class FakePrismaModule {
   }
 }
 
+/**
+ * Relógio do servidor nos testes: anda com o relógio real até `freeze`; parado, só muda com
+ * `advance`. Assim um avatar "chega" ao destino sem esperar os 250 ms de cada passo.
+ */
+class TestClock {
+  private offset = 0;
+  private frozenAt: number | null = null;
+
+  readonly now = (): number => this.frozenAt ?? Date.now() + this.offset;
+
+  freeze(at: number = this.now()): number {
+    this.frozenAt = at;
+    return at;
+  }
+
+  advance(ms: number): void {
+    if (this.frozenAt === null) this.offset += ms;
+    else this.frozenAt += ms;
+  }
+}
+
 interface Harness {
   app: INestApplication;
   url: string;
@@ -111,6 +141,7 @@ interface Harness {
   store: MemoryRealtimeStore;
   tokens: TokenService;
   map: OfficeMapData;
+  clock: TestClock;
 }
 
 const clients: ClientSocket[] = [];
@@ -127,7 +158,8 @@ async function startHarness(options: Partial<RealtimeOptions> = {}): Promise<Har
   prisma.addUser('carla', 'Carla', { [OFFICE]: 'ADMIN' });
   prisma.addUser('dani', 'Dani', { [OFFICE]: 'MEMBER' });
   prisma.addUser('estranho', 'Estranho', {});
-  const store = new MemoryRealtimeStore();
+  const clock = new TestClock();
+  const store = new MemoryRealtimeStore(clock.now);
 
   const moduleRef = await Test.createTestingModule({
     imports: [ConfigModule.forRoot(env), FakePrismaModule.with(prisma), CoreModule, RealtimeModule],
@@ -135,12 +167,22 @@ async function startHarness(options: Partial<RealtimeOptions> = {}): Promise<Har
     .overrideProvider(REALTIME_STORE)
     .useValue(store)
     .overrideProvider(REALTIME_OPTIONS)
-    .useValue({ ...DEFAULT_REALTIME_OPTIONS, ...options })
+    .useValue({ ...DEFAULT_REALTIME_OPTIONS, sweepIntervalMs: 20, ...options })
+    .overrideProvider(REALTIME_CLOCK)
+    .useValue({ now: clock.now })
     .compile();
   const app = moduleRef.createNestApplication({ logger: false });
   app.useWebSocketAdapter(new AppIoAdapter(app, { redisAdapter: false }));
   await app.listen(0, '127.0.0.1');
-  harness = { app, url: await app.getUrl(), prisma, store, tokens: app.get(TokenService), map };
+  harness = {
+    app,
+    url: await app.getUrl(),
+    prisma,
+    store,
+    tokens: app.get(TokenService),
+    map,
+    clock,
+  };
   return harness;
 }
 
@@ -474,5 +516,308 @@ describe('user.profile-updated', () => {
     });
     await sleep(100);
     expect(seen).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------- F2-MP-02
+
+/** Pede a rota e adianta o relógio até o avatar chegar. */
+async function walk(h: Harness, client: ClientSocket, to: TilePos): Promise<MoveState> {
+  const { move } = await ok<{ move: MoveState }>(client, 'player:move', { to });
+  h.clock.advance(moveDurationMs(move));
+  return move;
+}
+
+async function moveOf(h: Harness, userId: string): Promise<MoveState | undefined> {
+  return (await h.app.get(PresenceReader).getPlayer(OFFICE, userId))?.move;
+}
+
+describe('player:move', () => {
+  beforeEach(async () => {
+    await startHarness();
+  });
+
+  it('aceita a rota: responde o MoveState, grava na presença e transmite player:moved', async () => {
+    const h = harness!;
+    const T = h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    const moved = next(bruno, 'player:moved');
+    const echoed = record(ana, 'player:moved');
+
+    const response = await ack<{ move: MoveState }>(ana, 'player:move', { to: { x: 13, y: 20 } });
+
+    expect(response.ok).toBe(true);
+    const { move } = (response as { ok: true; data: { move: MoveState } }).data;
+    expect(move.from).toEqual(h.map.spawn);
+    expect(move.startedAt).toBe(T);
+    expect(move.path).toHaveLength(14);
+    expect(finalTile(move)).toEqual({ x: 13, y: 20 });
+    await expect(moved).resolves.toEqual({ userId: 'ana', move });
+    expect(await moveOf(h, 'ana')).toEqual(move);
+    // Quem andou já tem o MoveState no ack.
+    await sleep(50);
+    expect(echoed).toEqual([]);
+  });
+
+  it('rota inválida → PATH_NOT_FOUND, e o avatar não se mexe', async () => {
+    const h = harness!;
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    const snapshot = await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    const seen = record(bruno, 'player:moved');
+
+    // Parede de vidro, balcão da recepção (móvel que bloqueia) e fora do mapa de 32 × 24.
+    for (const to of [
+      { x: 23, y: 1 },
+      { x: 25, y: 17 },
+      { x: 40, y: 40 },
+    ]) {
+      await expect(ack(ana, 'player:move', { to })).resolves.toEqual({
+        ok: false,
+        error: { code: 'PATH_NOT_FOUND', message: 'Não há caminho até esse lugar.' },
+      });
+    }
+    expect(await moveOf(h, 'ana')).toEqual(snapshot.players.find((p) => p.userId === 'ana')?.move);
+    await sleep(50);
+    expect(seen).toEqual([]);
+  });
+
+  it('payload fora do schema → VALIDATION_FAILED; sem office:join → NOT_IN_OFFICE', async () => {
+    const h = harness!;
+    const ana = await connect(h, 'ana');
+    await expect(ack(ana, 'player:move', { to: { x: 1, y: 1 } })).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_IN_OFFICE' },
+    });
+    await join(ana);
+    for (const payload of [
+      { to: { x: -1, y: 0 } },
+      { to: { x: 64, y: 0 } },
+      { to: { x: 1.5, y: 2 } },
+      {},
+    ]) {
+      await expect(ack(ana, 'player:move', payload)).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION_FAILED' },
+      });
+    }
+  });
+
+  it('mudar de rota no meio do caminho mantém a continuidade', async () => {
+    const h = harness!;
+    const T = h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+
+    const first = (await ok<{ move: MoveState }>(ana, 'player:move', { to: { x: 13, y: 20 } }))
+      .move;
+    h.clock.advance(MS_PER_TILE * 1.5); // no meio do 2º passo
+    const moved = next(bruno, 'player:moved', (p) => p.move.startedAt !== first.startedAt);
+    const second = (await ok<{ move: MoveState }>(ana, 'player:move', { to: { x: 27, y: 23 } }))
+      .move;
+
+    const now = T + MS_PER_TILE * 1.5;
+    expect(sampleMove(second, now)).toEqual(sampleMove(first, now));
+    expect(second.from).toEqual({ x: 26, y: 20 });
+    expect(second.path[0]).toEqual({ x: 25, y: 20 });
+    expect(second.startedAt).toBe(T + MS_PER_TILE);
+    expect(finalTile(second)).toEqual({ x: 27, y: 23 });
+    await expect(moved).resolves.toEqual({ userId: 'ana', move: second });
+  });
+
+  it(`mais de ${RATE_LIMITS.move.points} pedidos em ${RATE_LIMITS.move.windowMs} ms → RATE_LIMITED, por socket`, async () => {
+    const h = harness!;
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    const stay = { to: h.map.spawn };
+
+    for (let i = 0; i < RATE_LIMITS.move.points; i++) await ok(ana, 'player:move', stay);
+    await expect(ack(ana, 'player:move', stay)).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'RATE_LIMITED' },
+    });
+    await expect(ok(bruno, 'player:move', stay)).resolves.toBeDefined();
+
+    h.clock.advance(RATE_LIMITS.move.windowMs);
+    await expect(ok(ana, 'player:move', stay)).resolves.toBeDefined();
+  });
+});
+
+/**
+ * Tranca e espera `observer` receber o `zone:locked`: o aviso vai por outra conexão e pode chegar
+ * depois do ack de quem trancou.
+ */
+async function lockAndWait(
+  client: ClientSocket,
+  payload: { zoneId: string; locked: boolean },
+  observer: ClientSocket,
+): Promise<void> {
+  const seen = next(observer, 'zone:locked', (event) => event.locked === payload.locked);
+  await ok(client, 'zone:lock', payload);
+  await seen;
+}
+
+describe('zone:lock e salas trancadas', () => {
+  /** Dentro da Sala Aurora, ao lado da porta (23,4). */
+  const INSIDE: TilePos = { x: 24, y: 4 };
+  /** Área de trabalho, do lado de fora da porta. */
+  const OUTSIDE: TilePos = { x: 22, y: 4 };
+  const lockAurora = { zoneId: 'meeting-a', locked: true };
+
+  it('só zona PRIVATE, e só para quem está dentro: FORBIDDEN e NOT_IN_ZONE', async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await expect(ack(ana, 'zone:lock', lockAurora)).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_IN_OFFICE' },
+    });
+    await join(ana); // no spawn, na recepção
+
+    await expect(
+      ack(ana, 'zone:lock', { zoneId: 'reception', locked: true }),
+    ).resolves.toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    await expect(ack(ana, 'zone:lock', lockAurora)).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_IN_ZONE' },
+    });
+    await expect(
+      ack(ana, 'zone:lock', { zoneId: 'nao-existe', locked: true }),
+    ).resolves.toMatchObject({ ok: false, error: { code: 'NOT_IN_ZONE' } });
+    for (const payload of [{ zoneId: 'Sala Aurora', locked: true }, { zoneId: 'meeting-a' }]) {
+      await expect(ack(ana, 'zone:lock', payload)).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION_FAILED' },
+      });
+    }
+    expect(await h.app.get(ZoneLockService).list(OFFICE)).toEqual(new Map());
+  });
+
+  it('MEMBER de fora recebe ZONE_LOCKED, ADMIN entra, e a tranca cai quando o último sai', async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana'); // OWNER
+    await join(ana);
+    const bruno = await connect(h, 'bruno'); // MEMBER
+    await join(bruno);
+    const carla = await connect(h, 'carla'); // ADMIN
+    await join(carla);
+    const locks = h.app.get(ZoneLockService);
+
+    await walk(h, ana, INSIDE);
+    const toBruno = next(bruno, 'zone:locked');
+    const toAna = next(ana, 'zone:locked');
+    await expect(ack(ana, 'zone:lock', lockAurora)).resolves.toEqual({
+      ok: true,
+      data: lockAurora,
+    });
+    const lockedEvent = { zoneId: 'meeting-a', locked: true, byUserId: 'ana' };
+    await expect(toBruno).resolves.toEqual(lockedEvent);
+    await expect(toAna).resolves.toEqual(lockedEvent);
+    expect(await locks.list(OFFICE)).toEqual(new Map([['meeting-a', 'ana']]));
+
+    // Quem chega vê a sala trancada no snapshot.
+    expect((await join(await connect(h, 'dani'))).lockedZoneIds).toEqual(['meeting-a']);
+
+    // Bruno (MEMBER, de fora) não entra, e não sai do lugar.
+    const brunoBefore = await moveOf(h, 'bruno');
+    await expect(ack(bruno, 'player:move', { to: { x: 25, y: 2 } })).resolves.toEqual({
+      ok: false,
+      error: { code: 'ZONE_LOCKED', message: 'A sala está trancada.' },
+    });
+    expect(await moveOf(h, 'bruno')).toEqual(brunoBefore);
+
+    // Carla (ADMIN) entra.
+    await walk(h, carla, { x: 25, y: 5 });
+    const reader = h.app.get(PresenceReader);
+    expect(await reader.getCurrentZoneId(OFFICE, 'carla', h.clock.now())).toBe('meeting-a');
+
+    // Ana sai, mas Carla continua dentro: a sala segue trancada (várias varreduras depois).
+    const unlocked = record(bruno, 'zone:locked');
+    await walk(h, ana, OUTSIDE);
+    await sleep(150);
+    expect(unlocked).toEqual([]);
+    expect(await locks.list(OFFICE)).toEqual(new Map([['meeting-a', 'ana']]));
+
+    // Carla sai: a sala esvaziou e a tranca cai sozinha.
+    const released = next(bruno, 'zone:locked');
+    await walk(h, carla, { x: 21, y: 4 });
+    await expect(released).resolves.toEqual({ zoneId: 'meeting-a', locked: false, byUserId: null });
+    expect(await locks.list(OFFICE)).toEqual(new Map());
+
+    // Agora Bruno entra.
+    await expect(ok(bruno, 'player:move', { to: { x: 25, y: 2 } })).resolves.toBeDefined();
+  });
+
+  it('quem está dentro destranca, e todo o escritório recebe zone:locked', async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    await walk(h, ana, INSIDE);
+    await lockAndWait(ana, lockAurora, bruno);
+
+    const unlocked = next(bruno, 'zone:locked');
+    await expect(ack(ana, 'zone:lock', { zoneId: 'meeting-a', locked: false })).resolves.toEqual({
+      ok: true,
+      data: { zoneId: 'meeting-a', locked: false },
+    });
+    await expect(unlocked).resolves.toEqual({
+      zoneId: 'meeting-a',
+      locked: false,
+      byUserId: 'ana',
+    });
+    expect(await h.app.get(ZoneLockService).list(OFFICE)).toEqual(new Map());
+  });
+
+  it('a tranca cai no office:leave de quem estava sozinho dentro', async () => {
+    // Sem varredura: quem solta a tranca é o próprio office:leave.
+    const h = await startHarness({ sweepIntervalMs: 60_000 });
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    await walk(h, ana, INSIDE);
+    await lockAndWait(ana, lockAurora, bruno);
+
+    const events: string[] = [];
+    bruno.on('player:left', () => events.push('player:left'));
+    const released = next(bruno, 'zone:locked');
+    await ok(ana, 'office:leave', {});
+
+    await expect(released).resolves.toEqual({ zoneId: 'meeting-a', locked: false, byUserId: null });
+    expect(events).toEqual(['player:left']);
+    expect(await h.app.get(ZoneLockService).list(OFFICE)).toEqual(new Map());
+  });
+
+  it('a tranca de uma sala que esvaziou cai no movimento seguinte, mesmo sem varredura', async () => {
+    const h = await startHarness({ sweepIntervalMs: 60_000 });
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    await walk(h, ana, INSIDE);
+    await lockAndWait(ana, lockAurora, bruno);
+    await walk(h, ana, OUTSIDE);
+    // Ninguém varreu: a tranca ainda está gravada.
+    expect(await h.app.get(ZoneLockService).list(OFFICE)).toEqual(new Map([['meeting-a', 'ana']]));
+
+    const released = next(bruno, 'zone:locked');
+    await expect(ok(bruno, 'player:move', { to: { x: 25, y: 2 } })).resolves.toBeDefined();
+    await expect(released).resolves.toEqual({ zoneId: 'meeting-a', locked: false, byUserId: null });
   });
 });

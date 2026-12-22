@@ -3,7 +3,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   DEFAULT_AVATAR,
   createDefaultOfficeMap,
+  moveDurationMs,
   type Ack,
+  type MoveState,
   type OfficeSnapshot,
   type ServerToClientEvents,
 } from '@vo/shared';
@@ -24,6 +26,8 @@ import { realtimeKeys } from './realtime.constants.js';
 const env = loadIntegrationEnv();
 const run = randomUUID().slice(0, 8);
 const OFFICE = `int-office-${run}`;
+/** Escritório com o spawn em (22,4), do lado de fora da porta da Sala Aurora. */
+const LOCK_OFFICE = `int-lock-office-${run}`;
 const ANA = `int-ana-${run}`;
 const BRUNO = `int-bruno-${run}`;
 
@@ -70,6 +74,15 @@ describe('tempo real contra Postgres e Redis reais (AppModule inteiro)', () => {
         maps: { create: { version: 1, data: createDefaultOfficeMap() } },
       },
     });
+    await prisma.office.create({
+      data: {
+        id: LOCK_OFFICE,
+        name: 'Escritório da Tranca',
+        maps: {
+          create: { version: 1, data: { ...createDefaultOfficeMap(), spawn: { x: 22, y: 4 } } },
+        },
+      },
+    });
     for (const [id, displayName, role] of [
       [ANA, 'Ana Int', 'OWNER'],
       [BRUNO, 'Bruno Int', 'MEMBER'],
@@ -81,7 +94,12 @@ describe('tempo real contra Postgres e Redis reais (AppModule inteiro)', () => {
           passwordHash: 'nao-usado-nestes-testes',
           displayName,
           avatar: DEFAULT_AVATAR,
-          memberships: { create: { officeId: OFFICE, role } },
+          memberships: {
+            create: [
+              { officeId: OFFICE, role },
+              { officeId: LOCK_OFFICE, role },
+            ],
+          },
         },
       });
     }
@@ -102,10 +120,15 @@ describe('tempo real contra Postgres e Redis reais (AppModule inteiro)', () => {
 
   afterAll(async () => {
     await app?.close();
-    await redis?.del(realtimeKeys.presence(OFFICE), realtimeKeys.zoneLocks(OFFICE));
+    await redis?.del(
+      ...[OFFICE, LOCK_OFFICE].flatMap((id) => [
+        realtimeKeys.presence(id),
+        realtimeKeys.zoneLocks(id),
+      ]),
+    );
     await redis?.quit();
     await prisma?.user.deleteMany({ where: { id: { in: [ANA, BRUNO] } } });
-    await prisma?.office.deleteMany({ where: { id: OFFICE } });
+    await prisma?.office.deleteMany({ where: { id: { in: [OFFICE, LOCK_OFFICE] } } });
     await prisma?.$disconnect();
   });
 
@@ -136,6 +159,46 @@ describe('tempo real contra Postgres e Redis reais (AppModule inteiro)', () => {
     await expect(ack(bruno, 'office:leave', {})).resolves.toEqual({ ok: true, data: null });
     await expect(left).resolves.toEqual({ userId: BRUNO });
     expect(await redis.hexists(realtimeKeys.presence(OFFICE), BRUNO)).toBe(0);
+  });
+
+  it('movimento, limite de taxa e tranca de sala gravados no Redis', async () => {
+    const ana = await connect(ANA);
+    expect((await ack(ana, 'office:join', { officeId: LOCK_OFFICE })).ok).toBe(true);
+    const bruno = await connect(BRUNO);
+    expect((await ack(bruno, 'office:join', { officeId: LOCK_OFFICE })).ok).toBe(true);
+
+    const moved = next(bruno, 'player:moved');
+    const entering = await ack<{ move: MoveState }>(ana, 'player:move', { to: { x: 24, y: 4 } });
+    if (!entering.ok) throw new Error(`player:move falhou: ${entering.error.code}`);
+    expect(entering.data.move.path).toEqual([
+      { x: 23, y: 4 },
+      { x: 24, y: 4 },
+    ]);
+    await expect(moved).resolves.toEqual({ userId: ANA, move: entering.data.move });
+    expect(await redis.exists(realtimeKeys.rateLimit('move', ana.id!))).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, moveDurationMs(entering.data.move) + 50));
+
+    const locked = next(bruno, 'zone:locked');
+    await expect(ack(ana, 'zone:lock', { zoneId: 'meeting-a', locked: true })).resolves.toEqual({
+      ok: true,
+      data: { zoneId: 'meeting-a', locked: true },
+    });
+    await expect(locked).resolves.toEqual({ zoneId: 'meeting-a', locked: true, byUserId: ANA });
+    expect(await redis.hget(realtimeKeys.zoneLocks(LOCK_OFFICE), 'meeting-a')).toBe(ANA);
+
+    await expect(ack(bruno, 'player:move', { to: { x: 25, y: 2 } })).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'ZONE_LOCKED' },
+    });
+
+    const released = next(bruno, 'zone:locked');
+    await expect(ack(ana, 'office:leave', {})).resolves.toEqual({ ok: true, data: null });
+    await expect(released).resolves.toEqual({
+      zoneId: 'meeting-a',
+      locked: false,
+      byUserId: null,
+    });
+    expect(await redis.exists(realtimeKeys.zoneLocks(LOCK_OFFICE))).toBe(0);
   });
 
   it('quem não é membro recebe NOT_FOUND', async () => {

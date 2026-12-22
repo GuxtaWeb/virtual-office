@@ -86,6 +86,35 @@ describe('PresenceService como PresenceReader', () => {
     expect(await presence.getCurrentZoneId(OFFICE, 'ninguem', T)).toBeNull();
   });
 
+  it('sem instante explícito, usa o relógio injetado (REALTIME_CLOCK)', async () => {
+    // Uma hora à frente do relógio real: sem o relógio injetado, nada abaixo bate.
+    const T = Date.now() + 3_600_000;
+    const clocked = new PresenceService(store, maps, DEFAULT_REALTIME_OPTIONS, { now: () => T });
+    const walking: MoveState = {
+      from: { x: 22, y: 4 },
+      path: [
+        { x: 23, y: 4 },
+        { x: 24, y: 4 },
+      ],
+      startedAt: T - 500,
+      direction: 'SE',
+    };
+    await put({ player: player('ana', walking), socketId: 's', disconnectedAt: null });
+    await put(record('bruno', { disconnectedAt: T - 29_000 }));
+    await put(record('caio', { disconnectedAt: T - 30_000 }));
+
+    // Em T a Ana já chegou a (24,4), dentro da Sala Aurora.
+    expect(await clocked.getCurrentZoneId(OFFICE, 'ana')).toBe('meeting-a');
+    expect(await clocked.listUsersInZone(OFFICE, 'meeting-a')).toEqual(['ana']);
+    // A tolerância de 30 s conta a partir do relógio injetado.
+    expect(await clocked.getPlayer(OFFICE, 'bruno')).not.toBeNull();
+    expect(await clocked.getPlayer(OFFICE, 'caio')).toBeNull();
+    expect((await clocked.listPlayers(OFFICE)).map((p) => p.userId).sort()).toEqual([
+      'ana',
+      'bruno',
+    ]);
+  });
+
   it('listUsersInZone lista quem está na zona no instante pedido', async () => {
     await put(record('ana', { player: player('ana', idleMove({ x: 26, y: 2 }, 0)) }));
     await put(record('bruno', { player: player('bruno', idleMove({ x: 27, y: 20 }, 0)) }));

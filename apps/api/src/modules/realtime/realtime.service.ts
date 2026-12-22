@@ -7,13 +7,18 @@ import {
 } from '@nestjs/common';
 import {
   MEDIA_OFF,
+  createZoneLookup,
+  currentTile,
   idleMove,
   type MediaState,
+  type MoveState,
   type OfficeJoinInput,
   type OfficeMapData,
   type OfficeRole,
   type OfficeSnapshot,
+  type PlayerMoveInput,
   type PlayerState,
+  type ZoneLockInput,
 } from '@vo/shared';
 import { OfficeAccessService } from '../../common/access/office-access.service.js';
 import { AppException } from '../../common/errors/app-exception.js';
@@ -26,10 +31,18 @@ import {
 } from '../../common/realtime/realtime-emitter.service.js';
 import { rooms } from '../../common/realtime/rooms.js';
 import { KeyedMutex } from './keyed-mutex.js';
+import { planMove } from './movement-rules.js';
 import { PlayerDirectory, type PlayerProfile } from './player-directory.js';
 import { isExpired, type PresenceRecord } from './presence-record.js';
 import { KEEP, PresenceService } from './presence.service.js';
-import { REALTIME_OPTIONS, type RealtimeOptions } from './realtime.constants.js';
+import { RateLimiter } from './rate-limiter.js';
+import {
+  REALTIME_CLOCK,
+  REALTIME_OPTIONS,
+  type RealtimeClock,
+  type RealtimeOptions,
+} from './realtime.constants.js';
+import { ZoneLockService } from './zone-lock.service.js';
 
 /** Resultado de ocupar a presença no `office:join`. */
 interface SeatClaim {
@@ -40,9 +53,9 @@ interface SeatClaim {
 
 /**
  * Regras do tempo real (docs/EVENTS.md): entrar e sair do escritório, um socket por usuário por
- * escritório, mídia e perfil. O gateway só valida o payload e devolve o `Ack`; tudo o que muda a
- * presença de um jogador passa pela fila desse jogador (`KeyedMutex`) e pela troca atômica do
- * Redis (`PresenceService.update`).
+ * escritório, movimento autoritativo, tranca de sala, mídia e perfil. O gateway só valida o
+ * payload e devolve o `Ack`; tudo o que muda a presença de um jogador passa pela fila desse
+ * jogador (`KeyedMutex`) e pela troca atômica do Redis (`PresenceService.update`).
  */
 @Injectable()
 export class RealtimeService implements OnModuleInit, OnModuleDestroy {
@@ -50,15 +63,21 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
   private readonly mutex = new KeyedMutex();
   private readonly unsubscribe: (() => void)[] = [];
   private server: TypedServer | null = null;
+  private sweepTimer: NodeJS.Timeout | null = null;
+  private sweeping = false;
+  private sweepFailing = false;
 
   constructor(
     private readonly presence: PresenceService,
+    private readonly zoneLocks: ZoneLockService,
+    private readonly rateLimiter: RateLimiter,
     private readonly directory: PlayerDirectory,
     private readonly access: OfficeAccessService,
     private readonly maps: OfficeMapService,
     private readonly emitter: RealtimeEmitter,
     private readonly events: DomainEvents,
     @Inject(REALTIME_OPTIONS) private readonly options: RealtimeOptions,
+    @Inject(REALTIME_CLOCK) private readonly clock: RealtimeClock,
   ) {}
 
   onModuleInit(): void {
@@ -69,11 +88,13 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
 
   onModuleDestroy(): void {
     for (const off of this.unsubscribe.splice(0)) off();
+    this.stopSweeper();
   }
 
-  /** O gateway entrega o servidor Socket.IO no `afterInit`. */
+  /** O gateway entrega o servidor Socket.IO no `afterInit`; a varredura começa aqui. */
   attachServer(server: TypedServer): void {
     this.server = server;
+    this.startSweeper();
   }
 
   // ------------------------------------------------------------------ office:join
@@ -114,15 +135,17 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
       throw error;
     }
 
+    const lockedZoneIds = await this.releaseEmptyLocks(officeId, current.map);
     const records = await this.presence.listRecords(officeId);
+    const now = this.clock.now();
     return {
       office: { id: officeId, name: officeName },
       mapVersion: current.version,
       map: current.map,
       selfUserId: userId,
-      players: this.presence.livePlayers(records, Date.now()),
-      lockedZoneIds: [],
-      serverTime: Date.now(),
+      players: this.presence.livePlayers(records, now),
+      lockedZoneIds,
+      serverTime: now,
     };
   }
 
@@ -143,7 +166,7 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
       officeId,
       userId,
       (current) => {
-        const now = Date.now();
+        const now = this.clock.now();
         previous = current && !isExpired(current, now, this.options.graceMs) ? current : null;
         const player: PlayerState = previous
           ? { ...previous.player, ...profile, role, connected: true }
@@ -209,8 +232,115 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
     );
     if (result.outcome === 'updated') {
       this.emitter.toOffice(officeId).emit('player:left', { userId });
+      // Se a pessoa estava sozinha numa sala trancada, a tranca cai agora (docs/EVENTS.md §5).
+      await this.releaseEmptyLocksSafely(officeId);
     }
     return null;
+  }
+
+  // ------------------------------------------------------------------ player:move
+
+  /**
+   * Movimento autoritativo (docs/EVENTS.md §4.2): limite de taxa por socket, rota a partir do
+   * próximo tile com as salas trancadas bloqueadas (`planMove`), gravação na presença e
+   * `player:moved` para os outros.
+   */
+  async move(socket: TypedSocket, { to }: PlayerMoveInput): Promise<{ move: MoveState }> {
+    const officeId = this.requireOffice(socket);
+    const { userId } = socket.data.user;
+    await this.rateLimiter.consume('move', socket.id);
+    const { map } = await this.maps.getCurrent(officeId);
+    // Uma sala que esvaziou desde a última varredura não barra ninguém.
+    const lockedZoneIds = await this.releaseEmptyLocks(officeId, map);
+
+    const result = await this.mutex.run(this.key(officeId, userId), () =>
+      this.presence.update(officeId, userId, (current) => {
+        if (current?.socketId !== socket.id) throw new AppException('NOT_IN_OFFICE');
+        const plan = planMove({
+          map,
+          move: current.player.move,
+          role: current.player.role,
+          to,
+          lockedZoneIds,
+          now: this.clock.now(),
+        });
+        if (!plan.ok) throw new AppException(plan.code);
+        return { ...current, player: { ...current.player, move: plan.move } };
+      }),
+    );
+    const { move } = result.next!.player;
+    this.emitter.toOffice(officeId).except(socket.id).emit('player:moved', { userId, move });
+    return { move };
+  }
+
+  // ------------------------------------------------------------------ zone:lock
+
+  /**
+   * Tranca ou destranca uma sala privada (docs/EVENTS.md §5). Só zona `PRIVATE` (senão
+   * `FORBIDDEN`) e só para quem está dentro dela agora (senão `NOT_IN_ZONE`), inclusive `OWNER`
+   * e `ADMIN`. A mudança vai para todo o escritório em `zone:locked`.
+   */
+  async setZoneLock(
+    socket: TypedSocket,
+    { zoneId, locked }: ZoneLockInput,
+  ): Promise<{ zoneId: string; locked: boolean }> {
+    const officeId = this.requireOffice(socket);
+    const { userId } = socket.data.user;
+    const { map } = await this.maps.getCurrent(officeId);
+    const zone = map.zones.find((candidate) => candidate.id === zoneId);
+    if (!zone) throw new AppException('NOT_IN_ZONE');
+    if (zone.kind !== 'PRIVATE') {
+      throw new AppException('FORBIDDEN', 'Só as salas privadas podem ser trancadas.');
+    }
+    const record = await this.presence.getRecord(officeId, userId);
+    if (record?.socketId !== socket.id) throw new AppException('NOT_IN_OFFICE');
+    const here = createZoneLookup(map)(currentTile(record.player.move, this.clock.now()));
+    if (here?.id !== zoneId) throw new AppException('NOT_IN_ZONE');
+
+    const changed = locked
+      ? await this.zoneLocks.lock(officeId, zoneId, userId)
+      : await this.zoneLocks.unlock(officeId, zoneId);
+    if (changed) {
+      this.emitter.toOffice(officeId).emit('zone:locked', { zoneId, locked, byUserId: userId });
+    }
+    return { zoneId, locked };
+  }
+
+  /**
+   * Solta a tranca das salas que esvaziaram (e das que deixaram de ser salas privadas) e avisa o
+   * escritório com `zone:locked { locked: false, byUserId: null }`. Devolve as que continuam
+   * trancadas. Sem tranca nenhuma, é uma leitura só.
+   */
+  private async releaseEmptyLocks(officeId: string, map?: OfficeMapData): Promise<string[]> {
+    const locks = await this.zoneLocks.list(officeId);
+    if (locks.size === 0) return [];
+    const [current, records] = await Promise.all([
+      map ? { map } : this.maps.getCurrent(officeId),
+      this.presence.listRecords(officeId),
+    ]);
+    const now = this.clock.now();
+    const players = this.presence.livePlayers(records, now);
+    const { released, locked } = await this.zoneLocks.releaseEmpty(
+      officeId,
+      locks,
+      current.map,
+      players,
+      now,
+    );
+    for (const zoneId of released) {
+      this.emitter
+        .toOffice(officeId)
+        .emit('zone:locked', { zoneId, locked: false, byUserId: null });
+    }
+    return locked;
+  }
+
+  private async releaseEmptyLocksSafely(officeId: string): Promise<void> {
+    try {
+      await this.releaseEmptyLocks(officeId);
+    } catch (error) {
+      this.logError(`Falha ao soltar as trancas vazias de ${officeId}`, error);
+    }
   }
 
   // ------------------------------------------------------------------ media:state
@@ -261,6 +391,52 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
         }
       }),
     );
+  }
+
+  // ------------------------------------------------------------------ varredura
+
+  /**
+   * A cada `sweepIntervalMs`, revê os escritórios com sockets nesta instância: solta a tranca das
+   * salas que esvaziaram com o movimento (não existe evento de "cheguei", docs/EVENTS.md §4.3).
+   */
+  private startSweeper(): void {
+    if (this.sweepTimer) return;
+    this.sweepTimer = setInterval(() => void this.sweep(), this.options.sweepIntervalMs);
+    this.sweepTimer.unref();
+  }
+
+  private stopSweeper(): void {
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+    this.sweepTimer = null;
+  }
+
+  private async sweep(): Promise<void> {
+    if (this.sweeping || !this.server) return;
+    this.sweeping = true;
+    let failed = false;
+    try {
+      for (const officeId of this.localOfficeIds()) {
+        try {
+          await this.releaseEmptyLocks(officeId);
+        } catch (error) {
+          failed = true;
+          // Com o Redis fora, loga a primeira falha, não uma por segundo.
+          if (!this.sweepFailing) this.logError(`Falha na varredura de ${officeId}`, error);
+        }
+      }
+    } finally {
+      this.sweepFailing = failed;
+      this.sweeping = false;
+    }
+  }
+
+  /** Escritórios em que algum socket desta instância entrou. */
+  private localOfficeIds(): Set<string> {
+    const officeIds = new Set<string>();
+    for (const socket of this.requireServer().sockets.sockets.values()) {
+      if (socket.data.officeId) officeIds.add(socket.data.officeId);
+    }
+    return officeIds;
   }
 
   // ------------------------------------------------------------------ apoio
