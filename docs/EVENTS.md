@@ -274,6 +274,7 @@ sequenceDiagram
 - A aba antiga fica no status `replaced` e mostra o aviso "Você abriu este escritório em outra aba" (plano da Fase 2).
 - Um socket fica em no máximo um escritório por vez (`SocketData.officeId`).
 - **Queda do socket:** o jogador continua no escritório por `PRESENCE_GRACE_MS` = 30 s, com `connected: false`. A sala recebe `player:presence { userId, connected: false }`. O `MoveState` continua valendo e termina sozinho.
+- **Rede que cai sem fechar a conexão** (Wi-Fi, tampa do notebook): o servidor só percebe pela falta de resposta ao ping (10 s + 10 s, no `AppIoAdapter`), então os 30 s começam a contar em até 20 s. O cliente percebe na hora, pelo aviso do navegador (menos em `localhost`, onde o Socket.IO o ignora), ou no mesmo prazo do ping.
 - **Volta dentro de 30 s:** o cliente reconecta sozinho (backoff do próprio Socket.IO), refaz `office:join` e recebe um snapshot novo, sem duplicar nada. A sala recebe `player:presence { userId, connected: true }`. Ninguém vê a pessoa sair e entrar.
 - **Sem volta em 30 s:** a presença é apagada, a sala recebe `player:left { userId }` e, se a sala privada onde a pessoa estava ficou vazia, a tranca cai (§5). Se a pessoa voltar depois, é uma entrada nova, no `spawn`.
 - **Entrada nova:** a pessoa aparece no `spawn` do mapa. Se já tem alguém parado nele, ou a caminho dele, aparece no tile livre mais perto, sem sair da zona do `spawn` (`entryTile`, em `@vo/shared`): ninguém entra por cima de outra pessoa.

@@ -150,6 +150,15 @@ describe('AppIoAdapter (servidor real, Redis adapter desligado)', () => {
     expect(web.connected).toBe(true);
   });
 
+  it('percebe em até 20 s quem perdeu a rede sem fechar a conexão', async () => {
+    const client = connect({ token: tokens.signAccessToken(user) });
+    const { pingInterval, pingTimeout } = await new Promise<{
+      pingInterval: number;
+      pingTimeout: number;
+    }>((resolve) => client.io.engine.once('handshake', resolve));
+    expect(pingInterval + pingTimeout).toBe(20_000);
+  });
+
   it('derruba a conexão quando o access token expira, para o cliente reconectar com outro', async () => {
     const shortLived = new JwtService({ secret: env.JWT_SECRET }).sign(
       { sub: user.userId, email: user.email },

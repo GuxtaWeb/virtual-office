@@ -34,6 +34,14 @@ export function socketIoRedisKey(redisUrl: string): string {
   return `socket.io:db${Number.isNaN(db) ? 0 : db}`;
 }
 
+/**
+ * Rede que cai sem fechar a conexão (Wi-Fi, tampa do notebook) só aparece pela falta de resposta ao
+ * ping, em até `PING_INTERVAL_MS + PING_TIMEOUT_MS`. Com o padrão do Socket.IO (25 s + 20 s), quem
+ * caiu pareceria presente por até 45 s.
+ */
+const PING_INTERVAL_MS = 10_000;
+const PING_TIMEOUT_MS = 10_000;
+
 /** Maior atraso aceito por `setTimeout` (~24,8 dias). */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
@@ -84,6 +92,8 @@ export class AppIoAdapter extends IoAdapter {
       cors: { origin: [this.env.WEB_ORIGIN], credentials: true },
       allowRequest: (request, callback) => callback(null, this.isAllowedOrigin(request)),
       serveClient: false,
+      pingInterval: PING_INTERVAL_MS,
+      pingTimeout: PING_TIMEOUT_MS,
       ...(this.redisAdapter ? { adapter: this.redisAdapter } : {}),
     };
     const server = super.createIOServer(port, serverOptions as ServerOptions);
