@@ -199,22 +199,37 @@ export class OfficeScreen {
     );
   }
 
-  /** `true` se o jogo desenha: em meio segundo, algum comando de desenho no canvas dele. */
-  async isDrawing(): Promise<boolean> {
+  /**
+   * O ritmo do jogo durante meio segundo: quadros desenhados por segundo, e que parte dos quadros
+   * da página ele aproveitou (de 0 a 1).
+   */
+  async drawingRate(): Promise<{ perSecond: number; share: number }> {
     return this.page.evaluate(async () => {
       const contexts = [...document.querySelectorAll('canvas')].map((c) => c.getContext('webgl'));
       const gl = contexts.find((context) => context !== null);
       if (!gl) throw new Error('O jogo não está na página.');
       const original = gl.drawArrays;
-      let draws = 0;
+      let drew = false;
       gl.drawArrays = (...args) => {
-        draws++;
+        drew = true;
         original.apply(gl, args);
       };
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      const start = performance.now();
+      let frames = 0;
+      let drawn = 0;
+      while (performance.now() - start < 500) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        frames++;
+        if (drew) drawn++;
+        drew = false;
+      }
       gl.drawArrays = original;
-      return draws > 0;
+      return { perSecond: (drawn * 1000) / (performance.now() - start), share: drawn / frames };
     });
+  }
+
+  async isDrawing(): Promise<boolean> {
+    return (await this.drawingRate()).perSecond > 0;
   }
 
   /** `true` se há o selo de quem fala à esquerda do nome de `other`. */

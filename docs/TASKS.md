@@ -109,7 +109,7 @@ A suíte inteira passa num clone novo seguindo só o README. O clone achou dois 
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Mensagem privada recebida fora do escritório | fica na conversa, mas sem aviso de não lida: isso não é guardado                                                                                                   |
 | `npm audit --omit=dev`                       | 4 avisos altos, todos nas ferramentas do Prisma (`effect`, `mysql2`), que o produto não usa ao rodar; a correção sugerida voltaria o Prisma para uma versão antiga |
-| Mapa de 64×64 com 502 móveis                 | trocar o mapa com gente dentro atrasa um quadro em até 34 ms, e o jogo segue a 60 quadros por segundo                                                              |
+| Mapa de 64×64 com 502 móveis                 | trocar o mapa com gente dentro atrasa um quadro em até 34 ms, e o jogo aguenta 60 quadros por segundo                                                              |
 
 ## Pedidos de mudança de contrato
 

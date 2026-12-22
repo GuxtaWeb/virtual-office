@@ -89,3 +89,15 @@ test('mensagem privada para quem não está no escritório espera por ele na con
   await bruno.chat.getByRole('button', { name: /^Ana/ }).click();
   await expect(bruno.messages.getByText('Me procura quando chegar?')).toBeVisible();
 });
+
+test('com todos parados o jogo desenha menos, e com alguém andando desenha todos os quadros', async ({
+  pair: { ana, bruno },
+}) => {
+  await expect.poll(async () => (await ana.drawingRate()).perSecond).toBeLessThan(40);
+
+  const walk = bruno.walkTo({ x: 24, y: 20 });
+  await expect.poll(async () => (await ana.drawingRate()).share).toBeGreaterThan(0.9);
+  await walk;
+  await ana.expectToSee(bruno);
+  await expect.poll(async () => (await ana.drawingRate()).perSecond).toBeLessThan(40);
+});

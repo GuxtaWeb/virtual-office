@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { packAtlas } from './atlas';
+import type { FrameGate } from './frame-gate';
 import type { Pixels } from './pixels';
 
 /**
@@ -20,6 +21,8 @@ export interface SceneHost {
   attach(scene: Phaser.Scene): void;
   /** No `update` da cena, uma vez por quadro. */
   tick(deltaMs: number): void;
+  /** Se existe, escolhe os quadros em que a cena avança e é desenhada. */
+  readonly gate?: FrameGate;
   destroy(): void;
 }
 
@@ -62,6 +65,14 @@ export async function startScene<H extends SceneHost>(opts: StartSceneOptions<H>
         // Quem sai antes de o Phaser terminar de subir já tirou `parent` da página, e o WebGL não
         // aceita tela de tamanho zero. Com 1 px, a cena chega ao fim e pode ser destruída.
         preBoot: (game) => {
+          const { gate } = host;
+          if (gate) {
+            const step = game.step.bind(game);
+            game.step = (time, delta) => {
+              const elapsed = gate.next(performance.now(), delta);
+              if (elapsed !== null) step(time, elapsed);
+            };
+          }
           game.textures.once('ready', () => {
             const { baseSize } = game.scale;
             baseSize.setSize(Math.max(1, baseSize.width), Math.max(1, baseSize.height));

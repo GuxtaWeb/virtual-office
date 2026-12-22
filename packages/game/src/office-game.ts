@@ -31,6 +31,7 @@ import {
   renderTileMarker,
   type TileMarkerKind,
 } from './floor-art';
+import { FrameGate } from './frame-gate';
 import { addAtlas, startScene, type SceneHost } from './phaser-host';
 import { SpritePicker, pickAt, routeClick, type PickResult, type PlayerHitBox } from './picking';
 import { buildScenePlan, type ScenePlan } from './scene-plan';
@@ -62,6 +63,9 @@ const FOLLOW_OFFSET_Y = -24;
 const FONT_FAMILY = 'ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif';
 /** Corpo do avatar em relação aos pés, para medir a oclusão. */
 const BODY = { left: -8, right: 8, top: -48, bottom: 0 } as const;
+
+/** Depois do último movimento (alguém andando, câmera, mouse), segue a todo ritmo por este tempo. */
+const STIR_MS = 200;
 
 const FLOOR_TEXTURE = 'floor-atlas';
 const MARKER_TEXTURE: Record<TileMarkerKind, string> = {
@@ -117,6 +121,7 @@ interface PlayerView {
 }
 
 class PhaserOfficeGame implements OfficeGame, SceneHost {
+  readonly gate = new FrameGate();
   private readonly opts: OfficeGameOptions;
   private game: Phaser.Game | null = null;
   private scene: Phaser.Scene | null = null;
@@ -208,14 +213,17 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
   tick(deltaMs: number): void {
     if (!this.scene) return;
     const now = this.now();
-    for (const view of this.players.values()) this.updatePlayer(view, now);
+    let moving = false;
+    for (const view of this.players.values()) moving = this.updatePlayer(view, now) || moving;
     const self = this.selfView();
     if (self && this.follow) {
       const target = { x: self.sprite.x, y: self.sprite.y + FOLLOW_OFFSET_Y };
       this.center = followStep(this.center, target, deltaMs);
+      moving ||= this.center.x !== target.x || this.center.y !== target.y;
     }
     this.applyCamera();
-    this.updateFades(self, deltaMs);
+    moving = this.updateFades(self, deltaMs) || moving;
+    if (moving) this.stir();
     this.updateOverlays();
     this.updateHover();
     if (this.blocked?.visible && performance.now() > this.blockedUntil) {
@@ -244,6 +252,7 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
     this.players.clear();
     const game = this.game;
     this.game = null;
+    this.stir();
     // O Phaser destrói cenas, texturas e o canvas no próximo passo do loop: parado, nunca destruiria.
     game?.destroy(true);
     game?.loop?.wake();
@@ -374,6 +383,7 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
     const view = this.players.get(userId);
     if (!view) return;
     view.move = move;
+    this.stir();
     if (view.isSelf) this.follow = true;
   }
 
@@ -458,6 +468,11 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
 
   // ---------------------------------------------------------------- internos
 
+  /** Algo mudou na tela: nada de poupar quadros agora. */
+  private stir(): void {
+    this.gate.stir(performance.now(), STIR_MS);
+  }
+
   private now(): number {
     return Date.now() + this.clockOffset;
   }
@@ -485,7 +500,8 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
     return null;
   }
 
-  private updatePlayer(view: PlayerView, now: number): void {
+  /** Devolve se a pessoa está andando. */
+  private updatePlayer(view: PlayerView, now: number): boolean {
     const sample = sampleMove(view.move, now);
     let direction = sample.direction;
     const plan = this.plan;
@@ -516,6 +532,7 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
       view.frame = frame;
     }
     if (view.isSelf) this.selfMarker?.setPosition(x, y).setVisible(true);
+    return sample.moving;
   }
 
   /** Mundo → tela, com o mesmo centro e zoom aplicados à câmera principal. */
@@ -537,9 +554,10 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
     }
   }
 
-  private updateFades(self: PlayerView | null, deltaMs: number): void {
+  /** Devolve se algo ainda está mudando de opacidade. */
+  private updateFades(self: PlayerView | null, deltaMs: number): boolean {
     const plan = this.plan;
-    if (!plan) return;
+    if (!plan) return false;
     const targets = new Set<number>();
     if (self) {
       const pos = sampleMove(self.move, this.now()).position;
@@ -562,17 +580,20 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
       }
     }
     for (const i of targets) this.fading.add(i);
+    let changing = false;
     const step = Math.min(1, deltaMs * FADE_RATE);
     for (const i of [...this.fading]) {
       const target = targets.has(i) ? FADED_ALPHA : 1;
       const cur = this.fade[i]!;
       const next = Math.abs(target - cur) < 0.02 ? target : cur + (target - cur) * step;
       if (next !== cur) {
+        changing = true;
         this.fade[i] = next;
         this.statics[i]?.setAlpha(next);
       }
       if (next === 1 && target === 1) this.fading.delete(i);
     }
+    return changing;
   }
 
   private pick(screen: Point): PickResult {
@@ -687,6 +708,7 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
   private handleWheel(_p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number): void {
     const next = this.wheel.feed(dy, performance.now(), this.zoom);
     if (next === null) return;
+    this.stir();
     this.zoom = next;
     this.applyCamera();
     this.updateOverlays();
@@ -698,6 +720,7 @@ class PhaserOfficeGame implements OfficeGame, SceneHost {
   }
 
   private handlePointerMove(pointer: Phaser.Input.Pointer): void {
+    this.stir();
     this.pointer = { x: pointer.x, y: pointer.y };
     const drag = this.drag;
     if (!drag || !pointer.isDown) return;
