@@ -2,10 +2,11 @@
 
 **Dono:** Avatares (F2-AV-02, Fase 2). A rota `src/app/avatar/` também é do agente Avatares.
 
-O que fica aqui:
+- `avatar-editor.tsx`: carrega a aparência (`GET /me`), "Aleatório" (`randomAvatar`) e "Salvar"
+  (`PUT /me/avatar`, validado por `avatarAppearanceSchema`), atualizando a sessão com `setUser`.
+- `avatar-preview.tsx`: preview girando nas 4 direções (⟲ ⟳) com a caminhada (frames 1–4).
+- `customizer.tsx`: abas Corpo, Cabelo, Camisa, Calça, Sapatos e Acessórios, com peças e paleta.
+- `options.ts`: o que cada aba oferece e os nomes em pt-BR.
+- `avatar-canvas.tsx`: um frame de `renderAvatarPreview` (`@vo/avatar`) ampliado.
 
-- O editor de `/avatar`: abas Corpo, Cabelo, Camisa, Calça, Sapatos e Acessórios, com a grade de peças
-  (`AVATAR_STYLES`) e a paleta da camada (`SKIN_TONES`, `HAIR_COLORS`, `CLOTH_COLORS`).
-- Preview grande com `renderAvatarPreview(appearance, direction, frame)` de `@vo/avatar`, girando nas
-  4 direções e animando a caminhada (frames 1–4).
-- "Salvar" via `PUT /me/avatar` (payload validado por `avatarAppearanceSchema`) e "Aleatório" com `randomAvatar`.
+A proteção da rota é do layout da aplicação; aqui o erro 401 só mostra um link para `/login`.
