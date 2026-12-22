@@ -70,3 +70,20 @@ test('mensagem privada avisa quem recebe, tem resposta e não vira balão', asyn
   await bruno.say('Já vou aí');
   await expect(ana.messages.getByText('Já vou aí')).toBeVisible();
 });
+
+test('mensagem privada para quem não está no escritório espera por ele na conversa', async ({
+  pair: { officeName, ana, bruno },
+}) => {
+  await bruno.leave();
+  await ana.openTab('Privado');
+  const person = ana.chat.getByRole('button', { name: /^Bruno/ });
+  await expect(person).toContainText('ausente');
+  await person.click();
+  await ana.say('Me procura quando chegar?');
+  await expect(ana.messages.getByText('Me procura quando chegar?')).toBeVisible();
+
+  await bruno.enter(officeName, BESIDE_SPAWN);
+  await bruno.openTab('Privado');
+  await bruno.chat.getByRole('button', { name: /^Ana/ }).click();
+  await expect(bruno.messages.getByText('Me procura quando chegar?')).toBeVisible();
+});

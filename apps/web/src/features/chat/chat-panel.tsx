@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useOfficeSession } from '@/features/realtime';
 import { MessageList } from './message-list';
 import { targetKey, useChat, type ChatTarget } from './use-chat';
+import { useMembers } from './use-members';
 
 type Tab = 'office' | 'zone' | 'dm';
 
@@ -42,6 +43,7 @@ function ChatDock() {
   const { session, state, conversation, drafts, sendErrors, setDraft, send, load, rememberName } =
     useChat(open ? target : null);
   const { players, selfUserId, status, snapshot } = session;
+  const members = useMembers(snapshot?.office.id ?? null, open && tab === 'dm');
 
   // O canvas cancela o foco nativo do clique: sem isto, WASD continuaria indo para o campo.
   useEffect(() => {
@@ -56,13 +58,19 @@ function ChatDock() {
 
   const unreadOf = (key: string) => state.conversations[key]?.unread ?? 0;
 
-  const peerIds = new Set(players.keys());
+  const peerIds = new Set([...players.keys(), ...(members?.keys() ?? [])]);
   for (const key of Object.keys(state.conversations)) {
     if (key.startsWith('dm:')) peerIds.add(key.slice(3));
   }
   if (selfUserId) peerIds.delete(selfUserId);
-  const nameOf = (id: string) => players.get(id)?.displayName ?? state.names[id] ?? 'Pessoa';
-  const people = [...peerIds].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'pt-BR'));
+  const nameOf = (id: string) =>
+    players.get(id)?.displayName ?? members?.get(id)?.displayName ?? state.names[id] ?? 'Pessoa';
+  // Quem está no escritório vem primeiro.
+  const people = [...peerIds].sort(
+    (a, b) =>
+      Number(players.has(b)) - Number(players.has(a)) ||
+      nameOf(a).localeCompare(nameOf(b), 'pt-BR'),
+  );
 
   const officeUnread = unreadOf('office');
   const zoneUnread = selfZoneId ? unreadOf(`zone:${selfZoneId}`) : 0;
@@ -135,7 +143,11 @@ function ChatDock() {
       {tab === 'dm' && !peer && (
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {people.length === 0 && (
-            <p className="p-1 text-xs text-ink-400">Ninguém mais está no escritório agora.</p>
+            <p className="p-1 text-xs text-ink-400">
+              {members
+                ? 'Só você faz parte deste escritório por enquanto.'
+                : 'Ninguém mais está no escritório agora.'}
+            </p>
           )}
           <ul className="flex flex-col gap-1">
             {people.map((id) => {
@@ -153,7 +165,7 @@ function ChatDock() {
                     <span className="truncate">{nameOf(id)}</span>
                     <Badge count={unreadOf(`dm:${id}`)} />
                     <span className="ml-auto text-[0.65rem] text-ink-400">
-                      {!player ? 'saiu' : player.connected ? 'online' : 'reconectando'}
+                      {!player ? 'ausente' : player.connected ? 'online' : 'reconectando'}
                     </span>
                   </button>
                 </li>
@@ -174,6 +186,11 @@ function ChatDock() {
           </button>
           <span className="truncate text-sm font-semibold">{nameOf(peer)}</span>
         </div>
+      )}
+      {tab === 'dm' && peer && !players.has(peer) && members?.has(peer) && (
+        <p className="border-b border-ink-800 px-3 py-1.5 text-xs text-ink-300">
+          {nameOf(peer)} não está no escritório agora. A mensagem fica guardada nesta conversa.
+        </p>
       )}
 
       {target && key && (

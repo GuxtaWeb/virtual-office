@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { createDefaultOfficeMap, type ChatMessageDto, type PlayerState } from '@vo/shared';
+import {
+  createDefaultOfficeMap,
+  DEFAULT_AVATAR,
+  type ChatMessageDto,
+  type MemberDto,
+  type PlayerState,
+} from '@vo/shared';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeOfficeSession, FakeOfficeSessionProvider } from '@/features/realtime';
@@ -274,6 +280,53 @@ describe('ChatPanel', () => {
       expect.any(Function),
     );
     fireEvent.click(screen.getByRole('button', { name: /Voltar/ }));
+    expect(screen.getByRole('button', { name: /Bruno/ })).toBeTruthy();
+  });
+
+  it('Privado: depois dos presentes, quem é do escritório e não está', async () => {
+    const member = (userId: string, displayName: string): MemberDto => ({
+      userId,
+      displayName,
+      avatar: DEFAULT_AVATAR,
+      role: 'MEMBER',
+      joinedAt: '2026-12-21T12:00:00.000Z',
+    });
+    const members = [
+      member('demo-ana', 'Ana'),
+      member('demo-alice', 'Alice'),
+      member('demo-bruno', 'Bruno'),
+    ];
+    api.mockImplementation((path: string) =>
+      Promise.resolve(path === `/offices/${OFFICE}/members` ? members : []),
+    );
+    const h = harness();
+    expect(api).not.toHaveBeenCalledWith(`/offices/${OFFICE}/members`);
+    fireEvent.click(tab(/Privado/));
+
+    await screen.findByRole('button', { name: /Alice/ });
+    const people = within(screen.getByRole('list')).getAllByRole('button');
+    expect(people.map((button) => button.textContent)).toEqual(['Brunoonline', 'Aliceausente']);
+
+    fireEvent.click(people[1]!);
+    expect(
+      screen.getByText(
+        'Alice não está no escritório agora. A mensagem fica guardada nesta conversa.',
+      ),
+    ).toBeTruthy();
+    type('Fala comigo quando chegar?');
+    enter();
+    expect(h.emit.mock.calls.at(-1)![1]).toEqual({
+      channel: 'DM',
+      toUserId: 'demo-alice',
+      text: 'Fala comigo quando chegar?',
+    });
+  });
+
+  it('Privado: sem a lista de membros, mostra quem está presente', async () => {
+    api.mockRejectedValue(new ApiError(500, 'INTERNAL', 'Erro no servidor.'));
+    harness();
+    fireEvent.click(tab(/Privado/));
+    await act(async () => undefined);
     expect(screen.getByRole('button', { name: /Bruno/ })).toBeTruthy();
   });
 
