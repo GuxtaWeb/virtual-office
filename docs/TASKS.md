@@ -84,9 +84,7 @@ Usar o app de verdade, com duas pessoas, mostrou problemas que os testes de cada
 
 | Fase | O que falta                                                                                                                          |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 4    | O Multiplayer ainda não assina `office.member-removed` nem `office.map-updated`                                                      |
 | 4    | A lista de conversas privadas só mostra quem está no escritório ou já falou nesta sessão; a lista de membros vem com a Administração |
-| 4    | A fixture `pair` do E2E põe o segundo membro direto no banco; troque pelo convite de verdade                                         |
 | 4    | Tempo de `setMap` num mapa de 64×64 ainda não foi medido                                                                             |
 | 5    | A varredura de 1 s consulta o Postgres por escritório com sala trancada                                                              |
 | 6    | Imagens de produção, HTTPS na frente e CI. As proteções da API (cookie `Secure`, `TRUST_PROXY`, segredos de produção) estão prontas  |
@@ -107,7 +105,7 @@ Contratos: `packages/shared` (`@vo/shared`), `docs/API.md` e `docs/EVENTS.md`. S
 | CR-04 | 2026-12-21 | Frontend      | `.prettierignore` (raiz, não é contrato)   | Ignorar `**/next-env.d.ts`                                 | Arquivo gerado pelo Next; o `format:check` da raiz não lê o `.gitignore` de `apps/web` | aceito   | Linha acrescentada. Commit `feat(web): pontos de integração da fase 2`                                                                                                                                                  |
 | CR-05 | 2026-12-21 | Motor virtual | `packages/shared` (`map.ts`, `catalog.ts`) | Documentar a convenção de rotação dos móveis               | O motor desenhava as 4 rotações por uma regra que só ele conhecia                      | aceito   | Regra documentada em `furnitureInstanceSchema.rotation` e no `docs/API.md`; `seatFacing(kind, rotation)` saiu do motor para o `@vo/shared`. Commit `78bf5e7`                                                            |
 | CR-06 | 2026-12-21 | Motor virtual | `packages/shared` (`default-office.ts`)    | Virar as cadeiras e poltronas que não olham para a mesa    | Só ficou visível com a arte real                                                       | aceito   | 19 assentos virados, e um teste confere que todo assento olha para a mesa ou o balcão mais próximo. Commit `78bf5e7`                                                                                                    |
-| CR-07 | 2026-12-22 | Administração | `packages/shared` (`schemas/office.ts`)    | `InvitePreviewDto.reason`: vencido, revogado ou esgotado   | A prévia só diz `valid: false`: a tela não separa convite revogado de esgotado         | aberto   | —                                                                                                                                                                                                                       |
+| CR-07 | 2026-12-22 | Administração | `packages/shared` (`schemas/office.ts`)    | `InvitePreviewDto.reason`: vencido, revogado ou esgotado   | A prévia só diz `valid: false`: a tela não separa convite revogado de esgotado         | recusado | A tela já diz se venceu e, nos outros casos, pede um link novo; o motivo exato vem no 410 ao tentar entrar                                                                                                              |
 
 IDs dos pedidos: `CR-01`, `CR-02`, e assim por diante.
 

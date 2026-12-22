@@ -115,7 +115,7 @@ Rotas relativas à base `/api`. "Tarefa" é o ID em `docs/TASKS.md` que implemen
 | 17  | `GET /offices/:id/invites`              | `OWNER`, `ADMIN`                     | —                               | 200 `InviteDto[]`                            | 403                                              | 4    | F4-AD-01 |
 | 18  | `DELETE /offices/:id/invites/:inviteId` | `OWNER`, `ADMIN`                     | —                               | 204 (revoga)                                 | 403, 404                                         | 4    | F4-AD-01 |
 | 19  | `GET /invites/:token`                   | pública                              | —                               | 200 `InvitePreviewDto`                       | 404                                              | 4    | F4-AD-01 |
-| 20  | `POST /invites/:token/accept`           | user                                 | —                               | 200 `OfficeDto`                              | 410 `INVITE_INVALID`                             | 4    | F4-AD-01 |
+| 20  | `POST /invites/:token/accept`           | user                                 | —                               | 200 `OfficeDto`                              | 404, 410 `INVITE_INVALID`                        | 4    | F4-AD-01 |
 | 21  | `PUT /offices/:id/map`                  | `OWNER`, `ADMIN`                     | corpo `saveMapInputSchema`      | 200 `SaveMapResponse`                        | 400, 403, 409 `CONFLICT`                         | 4    | F4-ME-01 |
 | 22  | `POST /media/token`                     | membro do `officeId` do corpo        | corpo `mediaTokenInputSchema`   | 200 `MediaTokenResponse`                     | 403, 404, 409 `NOT_IN_OFFICE`, 409 `NOT_IN_ZONE` | 3    | F3-VO-01 |
 | 23  | `GET /health`                           | pública                              | —                               | 200 `{ status, db, redis }`                  | 503                                              | 1    | F1-05    |
@@ -167,7 +167,7 @@ Além dos erros da tabela, valem para todas as rotas:
 - `POST /offices/:id/invites`: `expiresInHours` de 1 a 720 (padrão 168) e `maxUses` de 1 a 100 (padrão 10). Um corpo `{}` usa os padrões. O `token` do `InviteDto` vai no link do convite.
 - `DELETE /offices/:id/invites/:inviteId` revoga o convite (`revokedAt`); não apaga a linha.
 - `GET /invites/:token` é a prévia pública: `officeName`, `invitedBy`, `expiresAt` e `valid`. Token inexistente → 404.
-- `POST /invites/:token/accept` torna a pessoa `MEMBER` e conta um uso. Quem já é membro recebe o `OfficeDto` sem mudança e sem gastar um uso, mesmo com o convite vencido. Convite expirado, revogado ou esgotado → 410 `INVITE_INVALID`.
+- `POST /invites/:token/accept` torna a pessoa `MEMBER` e conta um uso. Quem já é membro recebe o `OfficeDto` sem mudança e sem gastar um uso, mesmo com o convite vencido. Convite expirado, revogado ou esgotado → 410 `INVITE_INVALID`. Token inexistente → 404 `NOT_FOUND`.
 
 **Mapa (F4-ME-01)**
 

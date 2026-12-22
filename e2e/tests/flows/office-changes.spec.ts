@@ -16,13 +16,13 @@ test('quem não tem conta se cadastra pelo link do convite e aparece no escritó
   await people.goto(`/admin/${officeId}`);
   await expect(people.getByRole('heading', { name: 'Pessoas' })).toBeVisible();
   await people.getByRole('button', { name: 'Criar convite' }).click();
-  const link = await people.getByLabel('Link do convite').first().inputValue();
+  const link = await people.getByLabel('Link do convite').inputValue();
 
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(link);
   await expect(page.getByRole('heading', { name: officeName })).toBeVisible();
-  await page.getByRole('link', { name: 'Criar conta' }).click();
+  await page.getByRole('button', { name: 'Criar conta' }).click();
   await page.getByLabel('Nome de exibição').fill('Dora');
   await page.getByLabel('E-mail').fill(newEmail('Dora'));
   await page.getByLabel('Senha').fill(PASSWORD);
