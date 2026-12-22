@@ -341,20 +341,26 @@ describe('ChatPanel', () => {
     await waitFor(() => expect(within(log()).getByText('agora foi')).toBeTruthy());
   });
 
-  it('carrega mensagens anteriores com before quando a página veio cheia', async () => {
+  it('carrega as anteriores sem perder nem repetir a do mesmo instante da mais antiga', async () => {
     const page = Array.from({ length: 50 }, () => message()).reverse();
-    api.mockResolvedValue(page);
+    const oldest = { ...page.at(-1)!, text: 'a mais antiga da página' };
+    api.mockResolvedValue([...page.slice(0, -1), oldest]);
     harness();
     await waitFor(() => expect(screen.getByRole('button', { name: /anteriores/ })).toBeTruthy());
 
-    api.mockResolvedValue([]);
+    // A API devolve o que é anterior a `before`: 1 ms depois da mais antiga, ela vem de novo, com
+    // a que foi enviada no mesmo milissegundo e ficou para a outra página.
+    const twin = message({ text: 'no mesmo instante', createdAt: oldest.createdAt });
+    api.mockResolvedValue([oldest, twin]);
     fireEvent.click(screen.getByRole('button', { name: /anteriores/ }));
-    const before = encodeURIComponent(page.at(-1)!.createdAt);
+    const before = new Date(Date.parse(oldest.createdAt) + 1).toISOString();
     await waitFor(() =>
       expect(api).toHaveBeenLastCalledWith(
-        `/offices/${OFFICE}/messages?channel=OFFICE&before=${before}&limit=50`,
+        `/offices/${OFFICE}/messages?channel=OFFICE&before=${encodeURIComponent(before)}&limit=50`,
       ),
     );
     await waitFor(() => expect(screen.queryByRole('button', { name: /anteriores/ })).toBeNull());
+    expect(within(log()).getAllByText('no mesmo instante')).toHaveLength(1);
+    expect(within(log()).getAllByText('a mais antiga da página')).toHaveLength(1);
   });
 });
