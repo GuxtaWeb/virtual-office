@@ -37,7 +37,11 @@ test('F5 volta para o mesmo lugar, sem sumir para os outros', async ({ pair: { a
 test('quem volta para a lista de escritórios some na hora para os outros', async ({
   pair: { ana, bruno },
 }) => {
+  await ana.openTab('Privado');
+  await expect(ana.chat.getByRole('button', { name: /^Bruno/ })).toContainText('online');
+
   await bruno.leave();
-  // O prazo da espera (10 s) é menor que a tolerância de quem cai (30 s).
+  // Quem só caiu ficaria 30 s na lista, como "reconectando", e translúcido no mapa.
+  await expect(ana.chat.getByText('Ninguém mais está no escritório agora.')).toBeVisible();
   await ana.expectNotToSee(bruno);
 });
