@@ -96,7 +96,6 @@ O dono muda o mapa e quem está dentro vê na hora; convida por link e a pessoa 
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | 5    | Quem recebe mensagem privada enquanto está fora a encontra na conversa, mas sem aviso de não lida: isso não é guardado              |
 | 5    | Tempo de `setMap` do jogo num mapa de 64×64 ainda não foi medido (o editor, no mesmo mapa, roda a 60 quadros por segundo com GPU)   |
-| 5    | A varredura de 1 s consulta o Postgres por escritório com sala trancada                                                             |
 | 6    | Imagens de produção, HTTPS na frente e CI. As proteções da API (cookie `Secure`, `TRUST_PROXY`, segredos de produção) estão prontas |
 
 ## Pedidos de mudança de contrato

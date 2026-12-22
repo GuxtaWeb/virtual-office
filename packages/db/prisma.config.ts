@@ -1,11 +1,10 @@
-import path from 'node:path';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { config as loadDotenv } from 'dotenv';
 import { defineConfig } from 'prisma/config';
 
-// O .env fica na raiz do monorepo.
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-loadDotenv({ path: path.join(repoRoot, '.env'), quiet: true });
+// O .env fica na raiz do monorepo. O que já está no ambiente vale mais que ele.
+const envFile = fileURLToPath(new URL('../../.env', import.meta.url));
+if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',

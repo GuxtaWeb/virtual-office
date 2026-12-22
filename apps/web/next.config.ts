@@ -1,8 +1,14 @@
+import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Só na imagem de produção: junta num pacote o servidor e o que ele usa (infra/production).
+  ...(process.env.NEXT_OUTPUT === 'standalone' && {
+    output: 'standalone' as const,
+    outputFileTracingRoot: fileURLToPath(new URL('../..', import.meta.url)),
+  }),
   // Pacotes do monorepo publicados como fonte TypeScript (o @vo/shared já vem compilado em dist).
   transpilePackages: ['@vo/game', '@vo/avatar'],
   // O `next dev` não deve gerar nem recriar `apps/web/AGENTS.md`: as instruções
