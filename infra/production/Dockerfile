@@ -1,5 +1,5 @@
 # Imagens de produção do Virtual Office. O contexto é a raiz do repositório.
-# Alvos: `api`, `web` e `migrate` (aplica as migrations e sai).
+# Alvos: `api` (que também aplica as migrations, com outro comando) e `web`.
 FROM node:26-slim AS node
 WORKDIR /app
 # O motor de migrations do Prisma usa o OpenSSL do sistema.
@@ -21,10 +21,6 @@ FROM manifests AS source
 RUN npm ci --no-audit --no-fund
 COPY . .
 
-FROM source AS migrate
-USER node
-CMD ["npm", "run", "migrate:deploy", "-w", "@vo/db"]
-
 FROM source AS api-build
 RUN npx turbo run build --filter=@vo/api
 
@@ -34,6 +30,8 @@ RUN npm ci --omit=dev --no-audit --no-fund -w @vo/api -w @vo/db -w @vo/shared \
   && npm cache clean --force
 COPY --from=api-build /app/packages/shared/dist packages/shared/dist
 COPY --from=api-build /app/packages/db/dist packages/db/dist
+COPY packages/db/prisma packages/db/prisma
+COPY packages/db/prisma.config.ts packages/db/
 COPY --from=api-build /app/apps/api/dist apps/api/dist
 USER node
 EXPOSE 4000

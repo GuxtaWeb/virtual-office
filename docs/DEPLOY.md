@@ -13,7 +13,7 @@ Os arquivos ficam em `infra/production`. O Postgres, o Redis e a API de administ
 
 ## Antes
 
-- **Servidor:** Linux com Docker e o plugin Compose, IP público fixo e disco para o banco. Compilar as imagens pede uns 4 GB de memória. O que mais pesa no uso é o vídeo: o LiveKit reenvia cada câmera e cada tela para todos da sala, então confira a banda de saída.
+- **Servidor:** Linux com Docker e o plugin Compose, IP público fixo e disco para o banco. Compilar as imagens pede uns 4 GB de memória e 6 GB de disco livre. Com 30 pessoas andando, a API usou 15% de um processador e 300 MB. O que mais pesa no uso é o vídeo: o LiveKit reenvia cada câmera e cada tela para todos da sala, então confira a banda de saída.
 - **Domínio:** um registro `A` apontando para o IP do servidor.
 - **Firewall:** libere 80/tcp, 443/tcp, 443/udp, 7881/tcp e 7882/udp.
 
@@ -44,7 +44,13 @@ Mudou o domínio? Troque `DOMAIN` no `.env.production` e recompile: o endereço 
 docker compose --env-file .env.production -f infra/production/compose.yml exec -T postgres pg_dump -U vo -Fc virtual_office > backup.dump
 ```
 
-Agende e leve o arquivo para fora do servidor. Para voltar, com a API parada: `pg_restore -U vo -d virtual_office --clean --if-exists` pelo mesmo `exec -T postgres`, com o arquivo na entrada.
+Agende e leve o arquivo para fora do servidor. Para voltar:
+
+```sh
+docker compose --env-file .env.production -f infra/production/compose.yml stop api
+docker compose --env-file .env.production -f infra/production/compose.yml exec -T postgres pg_restore -U vo -d virtual_office --clean --if-exists < backup.dump
+docker compose --env-file .env.production -f infra/production/compose.yml start api
+```
 
 ## Limites conhecidos
 
@@ -54,3 +60,5 @@ Agende e leve o arquivo para fora do servidor. Para voltar, com a API parada: `p
 ## Testar na própria máquina
 
 `node scripts/production-env.mjs localhost 127.0.0.1` e o mesmo `up`. O Caddy usa um certificado próprio, e o navegador vai avisar. As portas 7881 e 7882 são as mesmas do LiveKit de desenvolvimento: antes, `npm run services:down`.
+
+Com a pilha no ar, `E2E_URL=https://localhost npm run e2e` faz nela os fluxos de navegador, e `node e2e/scripts/load.mjs https://localhost 30 30` põe 30 pessoas andando por 30 segundos (com `NODE_EXTRA_CA_CERTS` apontando para o certificado do Caddy: `/data/caddy/pki/authorities/local/root.crt` no contêiner). Os dois criam contas: nunca os aponte para o endereço que as pessoas usam. Para apagar tudo no fim: o mesmo comando, com `down -v --rmi local`.

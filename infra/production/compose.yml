@@ -53,6 +53,7 @@ services:
 
   api:
     <<: *restart
+    image: virtual-office-production-api
     build:
       context: ../..
       dockerfile: infra/production/Dockerfile
@@ -85,12 +86,11 @@ services:
       redis: { condition: service_healthy }
       livekit: { condition: service_started }
 
-  # Roda antes da API a cada publicação e termina.
+  # Aplica as migrations antes da API, a cada publicação, e termina.
   migrate:
-    build:
-      context: ../..
-      dockerfile: infra/production/Dockerfile
-      target: migrate
+    image: virtual-office-production-api
+    pull_policy: never
+    command: ['npm', 'run', 'migrate:deploy', '-w', '@vo/db']
     environment:
       DATABASE_URL: *database-url
     depends_on:
