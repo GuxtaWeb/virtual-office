@@ -31,7 +31,7 @@ export class RoomServiceLiveKitAdmin extends LiveKitAdmin {
   constructor(@Inject(ENV) env: Env) {
     super();
     this.client = new RoomServiceClient(
-      env.LIVEKIT_URL,
+      env.LIVEKIT_INTERNAL_URL,
       env.LIVEKIT_API_KEY,
       env.LIVEKIT_API_SECRET,
       { requestTimeout: REQUEST_TIMEOUT_S },
