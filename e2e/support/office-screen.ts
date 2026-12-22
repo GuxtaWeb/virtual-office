@@ -217,7 +217,7 @@ export class OfficeScreen {
 
   /**
    * Espera um botão aparecer e clica nele, sem tocar na página antes. Para o navegador, cada busca
-   * do Playwright é um gesto da pessoa, e é só isso que ele espera para liberar o som depois do F5.
+   * do Playwright é um gesto da pessoa, e é só isso que ele espera para liberar o som numa aba nova.
    */
   async pressUntouched(name: string): Promise<void> {
     const cdp = await this.page.context().newCDPSession(this.page);
