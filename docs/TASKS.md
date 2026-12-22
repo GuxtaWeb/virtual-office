@@ -88,10 +88,8 @@ Usar o app de verdade, com duas pessoas, mostrou problemas que os testes de cada
 | 4    | A lista de conversas privadas só mostra quem está no escritório ou já falou nesta sessão; a lista de membros vem com a Administração |
 | 4    | A fixture `pair` do E2E põe o segundo membro direto no banco; troque pelo convite de verdade                                         |
 | 4    | Tempo de `setMap` num mapa de 64×64 ainda não foi medido                                                                             |
-| 5    | A paginação do chat usa só `createdAt`: mensagens do mesmo milissegundo na virada da página podem ficar de fora                      |
-| 5    | Sair da conta numa aba não avisa as outras: elas só caem quando o access token vence (até 15 min)                                    |
 | 5    | A varredura de 1 s consulta o Postgres por escritório com sala trancada                                                              |
-| 6    | `trust proxy`, cookie `Secure` e segredos de produção                                                                                |
+| 6    | Imagens de produção, HTTPS na frente e CI. As proteções da API (cookie `Secure`, `TRUST_PROXY`, segredos de produção) estão prontas  |
 
 ## Pedidos de mudança de contrato
 

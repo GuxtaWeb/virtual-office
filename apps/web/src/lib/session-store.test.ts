@@ -337,3 +337,48 @@ describe('refresh automático', () => {
     await vi.waitFor(() => expect(api.getAccessToken()).toBe('tok-3'));
   });
 });
+
+describe('outras abas do mesmo navegador', () => {
+  /** Cada aba carrega os módulos de novo, com a sua memória. O cookie é um só. */
+  async function openTab(token: string) {
+    vi.resetModules();
+    const tab = {
+      api: (await import('./api')) as ApiModule,
+      store: (await import('./session-store')) as StoreModule,
+    };
+    tab.store.useSession.getState().setAuth(authResponse(token));
+    return tab;
+  }
+
+  it('sair numa encerra todas na hora, como quem saiu, e a API é avisada uma vez só', async () => {
+    vi.stubGlobal('window', {});
+    const [first, second] = [await openTab('tok-1'), await openTab('tok-2')];
+    fetchMock.mockResolvedValue(noContent());
+
+    await first.store.useSession.getState().logout();
+    await vi.waitFor(() =>
+      expect(second.store.useSession.getState()).toMatchObject({
+        status: 'anonymous',
+        user: null,
+        endedBy: 'logout',
+      }),
+    );
+    expect(second.api.getAccessToken()).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('uma sessão que venceu numa aba não encerra as outras', async () => {
+    vi.stubGlobal('window', {});
+    const [first, second] = [await openTab('tok-1'), await openTab('tok-2')];
+    first.api.expireSession();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(second.store.useSession.getState().status).toBe('authenticated');
+  });
+
+  it('no servidor, onde cada pedido é de uma pessoa, não há canal entre abas', async () => {
+    const channel = vi.fn();
+    vi.stubGlobal('BroadcastChannel', channel);
+    await openTab('tok-1');
+    expect(channel).not.toHaveBeenCalled();
+  });
+});

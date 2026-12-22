@@ -1,4 +1,14 @@
-import { Body, Controller, Header, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   loginInputSchema,
   registerInputSchema,
@@ -9,6 +19,7 @@ import {
 import type { Request, Response } from 'express';
 import { AppException } from '../../common/errors/app-exception.js';
 import { ZodPipe } from '../../common/validation/zod.js';
+import { ENV, type Env } from '../../config/env.js';
 import { AuthService } from './auth.service.js';
 import { LoginRateLimiter } from './login-rate-limiter.js';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './refresh-cookie.js';
@@ -20,10 +31,16 @@ import type { SessionMeta } from './sessions.service.js';
  */
 @Controller('auth')
 export class AuthController {
+  /** Com a web em https, o navegador só manda o cookie por https. */
+  private readonly secureCookie: boolean;
+
   constructor(
     private readonly auth: AuthService,
     private readonly loginLimiter: LoginRateLimiter,
-  ) {}
+    @Inject(ENV) env: Env,
+  ) {
+    this.secureCookie = env.WEB_ORIGIN.startsWith('https:');
+  }
 
   /** 201 `AuthResponse` + cookie. 409 `EMAIL_TAKEN`. */
   @Post('register')
@@ -35,7 +52,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponse> {
     const issued = await this.auth.register(input, sessionMeta(req));
-    setRefreshCookie(res, issued.refreshToken);
+    setRefreshCookie(res, issued.refreshToken, this.secureCookie);
     return issued.auth;
   }
 
@@ -54,7 +71,7 @@ export class AuthController {
       throw new AppException('RATE_LIMITED');
     }
     const issued = await this.auth.login(input, sessionMeta(req));
-    setRefreshCookie(res, issued.refreshToken);
+    setRefreshCookie(res, issued.refreshToken, this.secureCookie);
     return issued.auth;
   }
 
@@ -68,13 +85,13 @@ export class AuthController {
   ): Promise<AuthResponse> {
     try {
       const issued = await this.auth.refresh(readRefreshCookie(req), sessionMeta(req));
-      setRefreshCookie(res, issued.refreshToken);
+      setRefreshCookie(res, issued.refreshToken, this.secureCookie);
       return issued.auth;
     } catch (error) {
       // Token ausente, inválido, vencido ou reusado: o navegador para de mandar um cookie
       // morto. Numa falha inesperada (500), o cookie fica: o token pode continuar válido.
       if (error instanceof AppException && error.code === 'UNAUTHORIZED') {
-        clearRefreshCookie(res);
+        clearRefreshCookie(res, this.secureCookie);
       }
       throw error;
     }
@@ -85,12 +102,12 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     // Antes de revogar: mesmo se o banco falhar, o cookie sai deste navegador.
-    clearRefreshCookie(res);
+    clearRefreshCookie(res, this.secureCookie);
     await this.auth.logout(readRefreshCookie(req));
   }
 }
 
-/** IP de quem chama, para o limite de login. Atrás de proxy, depende do `trust proxy` (Fase 6). */
+/** IP de quem chama, para o limite de login. Atrás de um proxy, é o que ele viu (`TRUST_PROXY`). */
 function clientIp(req: Request): string {
   return req.ip ?? req.socket.remoteAddress ?? 'desconhecido';
 }

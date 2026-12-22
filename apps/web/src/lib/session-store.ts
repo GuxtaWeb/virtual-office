@@ -44,7 +44,7 @@ export interface SessionState {
   /** Depois de login, cadastro ou refresh. */
   setAuth(res: AuthResponse): void;
   setUser(user: UserDto): void;
-  /** Encerra a sessão na hora e avisa a API (cookie) em seguida, mesmo se ela falhar. */
+  /** Encerra a sessão na hora, aqui e nas outras abas, e avisa a API (cookie) em seguida. */
   logout(): Promise<void>;
 }
 
@@ -60,6 +60,13 @@ export function refreshDelayMs(expiresInSec: number): number {
   const ttlMs = ttlSec * 1000;
   return Math.max(ttlMs - REFRESH_MARGIN_MS, ttlMs / 2);
 }
+
+/**
+ * As outras abas deste navegador. O cookie é um só, então sair numa encerra todas: sem isto, elas
+ * seguiriam abertas até o access token vencer. Só no navegador: no servidor, o canal do Node
+ * juntaria as sessões de pessoas diferentes.
+ */
+const otherTabs = typeof window === 'undefined' ? null : new BroadcastChannel('vo-session');
 
 let bootstrapping: Promise<void> | null = null;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -142,21 +149,28 @@ export const useSession = create<SessionState>()((set, get) => ({
   },
 
   async logout() {
-    cancelScheduledRefresh();
-    setAccessToken(null);
-    set({ status: 'anonymous', user: null, endedBy: 'logout' });
+    endSession('logout');
+    otherTabs?.postMessage('logout');
     await logoutSession();
   },
 }));
+
+/** Esquece a sessão nesta aba. Se ela já tinha acabado, vale o primeiro motivo. */
+function endSession(endedBy: Exclude<SessionEnd, null>): void {
+  cancelScheduledRefresh();
+  setAccessToken(null);
+  if (useSession.getState().status !== 'anonymous') {
+    useSession.setState({ status: 'anonymous', user: null, endedBy });
+  }
+}
+
+otherTabs?.addEventListener('message', ({ data }) => {
+  if (data === 'logout') endSession('logout');
+});
 
 onSessionRefreshed((res) => {
   // Um refresh renova uma sessão viva (ou conclui o bootstrap); nunca reabre uma encerrada.
   if (useSession.getState().status !== 'anonymous') useSession.getState().setAuth(res);
 });
 
-onSessionExpired(() => {
-  cancelScheduledRefresh();
-  if (useSession.getState().status !== 'anonymous') {
-    useSession.setState({ status: 'anonymous', user: null, endedBy: 'expired' });
-  }
-});
+onSessionExpired(() => endSession('expired'));

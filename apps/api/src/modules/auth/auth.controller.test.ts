@@ -76,12 +76,11 @@ function expectRefreshCookieCleared(res: request.Response): void {
 }
 
 describe('AuthController (HTTP, serviços mockados)', () => {
-  const env = testEnv();
   const auth = { register: vi.fn(), login: vi.fn(), refresh: vi.fn(), logout: vi.fn() };
   const limiter = { consume: vi.fn() };
   let app: NestExpressApplication;
 
-  beforeAll(async () => {
+  async function createApp(env = testEnv()): Promise<NestExpressApplication> {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(env)] })
       .overrideProvider(PrismaService)
       .useValue({})
@@ -92,9 +91,13 @@ describe('AuthController (HTTP, serviços mockados)', () => {
       .overrideProvider(LoginRateLimiter)
       .useValue(limiter)
       .compile();
-    app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
-    configureApp(app, env);
-    await app.init();
+    const created = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
+    configureApp(created, env);
+    return created.init();
+  }
+
+  beforeAll(async () => {
+    app = await createApp();
   });
 
   afterAll(async () => {
@@ -126,7 +129,7 @@ describe('AuthController (HTTP, serviços mockados)', () => {
       expect(res.headers['cache-control']).toContain('no-store');
     });
 
-    it('o cookie não é Secure (API.md §4, item 4: fica para a Fase 6)', async () => {
+    it('com a web em http (desenvolvimento), o cookie não é Secure', async () => {
       const res = await request(app.getHttpServer())
         .post('/api/auth/register')
         .send({ email: 'carla@exemplo.com', password: 'segredo-forte-1', displayName: 'Carla' })
@@ -341,6 +344,48 @@ describe('AuthController (HTTP, serviços mockados)', () => {
         .expect(500);
 
       expectRefreshCookieCleared(res);
+    });
+  });
+
+  describe('em produção, com HTTPS num proxy', () => {
+    const login = { email: 'carla@exemplo.com', password: 'segredo-forte-1' };
+    let behindProxy: NestExpressApplication;
+
+    beforeAll(async () => {
+      behindProxy = await createApp(
+        testEnv({ WEB_ORIGIN: 'https://escritorio.exemplo', TRUST_PROXY: 1 }),
+      );
+    });
+
+    afterAll(async () => {
+      await behindProxy?.close();
+    });
+
+    it('o cookie é Secure, tanto ao gravar quanto ao apagar', async () => {
+      const server = behindProxy.getHttpServer();
+      const loggedIn = await request(server).post('/api/auth/login').send(login).expect(200);
+      expect(attributes(refreshCookie(loggedIn)!)).toContain('Secure');
+      const loggedOut = await request(server).post('/api/auth/logout').expect(204);
+      expectRefreshCookieCleared(loggedOut);
+      expect(attributes(refreshCookie(loggedOut)!)).toContain('Secure');
+    });
+
+    it('o limite de login conta pelo IP que o proxy viu, não pelo que o cliente inventar', async () => {
+      await request(behindProxy.getHttpServer())
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', '198.51.100.1, 203.0.113.7')
+        .send(login)
+        .expect(200);
+      expect(limiter.consume).toHaveBeenLastCalledWith('203.0.113.7', login.email);
+    });
+
+    it('sem proxy na frente, o cabeçalho não vale nada', async () => {
+      await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', '203.0.113.7')
+        .send(login)
+        .expect(200);
+      expect(limiter.consume.mock.lastCall?.[0]).toContain('127.0.0.1');
     });
   });
 });

@@ -24,7 +24,7 @@ Cadastro, login e sessão (PROJECT.md §7.1, docs/API.md §1.2 e §2.2).
 
 ## Cookie `vo_refresh`
 
-`Set-Cookie: vo_refresh=<token>; Max-Age=2592000; Path=/api/auth; Expires=<data>; HttpOnly; SameSite=Lax`. Sem `Secure` até a Fase 6 (API.md §4, item 4).
+`Set-Cookie: vo_refresh=<token>; Max-Age=2592000; Path=/api/auth; Expires=<data>; HttpOnly; SameSite=Lax`. Com `WEB_ORIGIN` em https, também `Secure` (API.md §4, item 4).
 
 ## Testes
 

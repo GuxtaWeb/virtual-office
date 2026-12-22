@@ -25,7 +25,9 @@ function historyPath(officeId: string, target: ChatTarget, before?: string): str
   const query = new URLSearchParams({ channel: target.channel });
   if (target.channel === 'ZONE') query.set('zoneId', target.zoneId);
   if (target.channel === 'DM') query.set('userId', target.userId);
-  if (before) query.set('before', before);
+  // Mais 1 ms: a página pode ter cortado mensagens do mesmo instante que a mais antiga carregada.
+  // As que vierem de novo saem pelo `id`.
+  if (before) query.set('before', new Date(Date.parse(before) + 1).toISOString());
   query.set('limit', String(CHAT_PAGE_SIZE));
   return `/offices/${officeId}/messages?${query}`;
 }
