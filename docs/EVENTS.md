@@ -312,11 +312,11 @@ O `RealtimeEmitter` envia para essas salas com `toOffice(officeId)`, `toUser(use
 
 > **Proposta do Coordenador.** O Multiplayer pode refinar e registra a versão final aqui, por pedido de mudança no `docs/TASKS.md`.
 
-| Chave                     | Tipo                   | Conteúdo                            | Escreve                         | Lê                                                |
-| ------------------------- | ---------------------- | ----------------------------------- | ------------------------------- | ------------------------------------------------- |
-| `presence:{officeId}`     | hash                   | `userId` → `PlayerState` em JSON    | Multiplayer (`PresenceService`) | Multiplayer; Chat e Voz pelo `PresenceReader`     |
-| `zonelock:{officeId}`     | hash                   | `zoneId` → `userId` de quem trancou | Multiplayer (`ZoneLockService`) | Multiplayer (rotas e `lockedZoneIds` do snapshot) |
-| `ratelimit:{escopo}:{id}` | contador com expiração | ações na janela atual               | quem aplica o limite            | quem aplica o limite                              |
+| Chave                     | Tipo                   | Conteúdo                                                            | Escreve                         | Lê                                                |
+| ------------------------- | ---------------------- | ------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------- |
+| `presence:{officeId}`     | hash                   | `userId` → JSON `{ player: PlayerState, socketId, disconnectedAt }` | Multiplayer (`PresenceService`) | Multiplayer; Chat e Voz pelo `PresenceReader`     |
+| `zonelock:{officeId}`     | hash                   | `zoneId` → `userId` de quem trancou                                 | Multiplayer (`ZoneLockService`) | Multiplayer (rotas e `lockedZoneIds` do snapshot) |
+| `ratelimit:{escopo}:{id}` | contador com expiração | ações na janela atual                                               | quem aplica o limite            | quem aplica o limite                              |
 
 - `escopo` é uma chave de `RATE_LIMITS`: `move`, `chat` ou `login`. Em `move` e `chat`, `id` é o id do socket (limite por socket, PROJECT §7.5). Em `login`, `id` combina IP e e-mail (plano da Fase 2).
 - O adapter do Socket.IO usa canais pub/sub próprios (prefixo padrão `socket.io`), fora deste esquema.
