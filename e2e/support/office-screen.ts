@@ -13,6 +13,12 @@ const map = createDefaultOfficeMap();
 export const SPAWN = map.spawn;
 export const BESIDE_SPAWN = entryTile(map, [SPAWN]);
 
+/** A conta de quem usa a tela, para os testes que também falam direto com a API. */
+export interface Account {
+  userId: string;
+  accessToken: string;
+}
+
 type Rgb = readonly [number, number, number];
 
 interface Box {
@@ -27,18 +33,19 @@ const SPEECH_WHITE: Rgb = [250, 250, 250];
 const WHITE: Rgb = [255, 255, 255];
 
 /**
- * O escritório como uma pessoa o vê: HUD, chat e o canvas do jogo.
+ * O escritório como uma pessoa o vê e ouve: HUD, chat, voz, vídeo e o canvas do jogo.
  *
  * O canvas não tem elementos para o Playwright achar, então os testes olham os pixels: a câmera
  * deixa o próprio avatar no meio da tela, e daí dá para calcular onde aparece cada tile e contar
  * ali os pixels da cor da camisa de alguém. Assim o teste prova o que foi desenhado, e não só o
- * que chegou pela rede.
+ * que chegou pela rede. Com a voz é igual: mede o som que está tocando.
  */
 export class OfficeScreen {
   readonly connection: Locator;
   readonly chat: Locator;
   readonly messages: Locator;
   readonly messageInput: Locator;
+  readonly mediaBar: Locator;
   /** Onde a pessoa está (ou para onde está andando). */
   at: TilePos = SPAWN;
   /** Zoom do jogo: 2x ao abrir, 1x depois de `zoomOut`. */
@@ -48,11 +55,13 @@ export class OfficeScreen {
     readonly page: Page,
     /** Cor da camisa desta pessoa: é por ela que os outros a reconhecem no canvas. */
     readonly shirt: ClothColorId,
+    readonly account?: Account,
   ) {
     this.connection = page.getByRole('status').filter({ hasText: 'Conexão:' });
     this.chat = page.getByRole('complementary', { name: 'Chat' });
     this.messages = this.chat.getByRole('log');
     this.messageInput = this.chat.getByRole('textbox', { name: 'Mensagem' });
+    this.mediaBar = page.getByRole('group', { name: 'Voz e vídeo' });
   }
 
   // ---------------------------------------------------------------- entrada e HUD
@@ -67,6 +76,12 @@ export class OfficeScreen {
     this.zoom = 2;
     await this.expectConnected();
     await this.expectToSee(this);
+  }
+
+  /** F5: a pessoa volta para onde estava, com o zoom de abertura. */
+  async reload(): Promise<void> {
+    await this.page.reload();
+    this.zoom = 2;
   }
 
   async leave(): Promise<void> {
@@ -144,8 +159,9 @@ export class OfficeScreen {
         ? 'fora da tela'
         : await this.page.evaluate(
             ([x, y]) => {
-              const panel = document.elementFromPoint(x!, y!)?.closest('aside, header');
-              return panel && `atrás do ${panel.tagName === 'ASIDE' ? 'chat' : 'HUD'}`;
+              // HUD, chat, barra de voz e vídeo, reunião: tudo o que cobre o mapa tem nome.
+              const panel = document.elementFromPoint(x!, y!)?.closest('[aria-label], header');
+              return panel && `atrás de "${panel.getAttribute('aria-label') ?? 'HUD'}"`;
             },
             [x, y],
           );
@@ -191,4 +207,98 @@ export class OfficeScreen {
   async openTab(name: string): Promise<void> {
     await this.chat.getByRole('tab', { name }).click();
   }
+
+  // ---------------------------------------------------------------- voz e vídeo
+
+  /** Aperta um botão da barra de voz e vídeo ("Ligar microfone", "Compartilhar tela"…). */
+  async press(name: string): Promise<void> {
+    await this.mediaBar.getByRole('button', { name, exact: true }).click();
+  }
+
+  /**
+   * Espera um botão aparecer e clica nele, sem tocar na página antes. Para o navegador, cada busca
+   * do Playwright é um gesto da pessoa, e é só isso que ele espera para liberar o som depois do F5.
+   */
+  async pressUntouched(name: string): Promise<void> {
+    const cdp = await this.page.context().newCDPSession(this.page);
+    const center = async () => {
+      const { result } = await cdp.send('Runtime.evaluate', {
+        expression: `(() => {
+          const button = [...document.querySelectorAll('button')].find(
+            (b) => (b.getAttribute('aria-label') ?? b.textContent).trim() === ${JSON.stringify(name)},
+          );
+          if (!button) return null;
+          const { x, y, width, height } = button.getBoundingClientRect();
+          return { x: x + width / 2, y: y + height / 2 };
+        })()`,
+        returnByValue: true,
+      });
+      return result.value as { x: number; y: number } | null;
+    };
+    await expect.poll(center, `botão "${name}"`).not.toBeNull();
+    const { x, y } = (await center())!;
+    await this.page.mouse.click(x, y);
+    await cdp.detach();
+  }
+
+  /** A voz de `other` que chega a esta tela. */
+  voiceOf(other: OfficeScreen): Locator {
+    return this.page.locator(`audio[data-voice-user="${other.account!.userId}"]`);
+  }
+
+  /** Espera o som de `other` estar tocando de verdade, neste volume (de 0 a 1). */
+  async expectToHear(other: OfficeScreen, volume: number): Promise<void> {
+    const voice = this.voiceOf(other);
+    await expect(voice).toHaveCount(1);
+    await expect
+      .poll(() => voice.evaluate((audio: HTMLAudioElement) => audio.volume), 'volume da voz')
+      .toBeCloseTo(volume, 2);
+    await expect.poll(() => this.listenTo(other), 'som da voz').toBeGreaterThan(0.05);
+  }
+
+  /** Não é volume zero: a voz de `other` nem sai do servidor para esta tela. */
+  async expectNotToReceive(other: OfficeScreen): Promise<void> {
+    await expect(this.voiceOf(other)).toHaveCount(0);
+    expect(await this.listenTo(other)).toBe(0);
+  }
+
+  /**
+   * Escuta por um segundo e meio (o microfone falso apita a cada meio segundo) e devolve o pico do
+   * que está tocando, vindo de `other`, já com o volume. 0: silêncio.
+   */
+  private listenTo(other: OfficeScreen): Promise<number> {
+    return this.page.evaluate(async (selector) => {
+      const context = new AudioContext();
+      const analysers = new Map<MediaStream, AnalyserNode>();
+      const samples = new Float32Array(2048);
+      let peak = 0;
+      for (const end = performance.now() + 1_500; performance.now() < end;) {
+        for (const audio of document.querySelectorAll<HTMLAudioElement>(selector)) {
+          const stream = audio.srcObject as MediaStream | null;
+          if (!stream?.getAudioTracks().length || audio.paused || audio.muted) continue;
+          let analyser = analysers.get(stream);
+          if (!analyser) {
+            analyser = context.createAnalyser();
+            context.createMediaStreamSource(stream).connect(analyser);
+            analysers.set(stream, analyser);
+          }
+          analyser.getFloatTimeDomainData(samples);
+          for (const sample of samples) peak = Math.max(peak, Math.abs(sample) * audio.volume);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await context.close();
+      return peak;
+    }, `audio[data-voice-user="${other.account!.userId}"]`);
+  }
+}
+
+/** Espera uma imagem ao vivo estar passando de verdade, com quadros novos chegando. */
+export async function expectPlaying(figure: Locator): Promise<void> {
+  const video = figure.locator('video');
+  await expect(video).toBeVisible();
+  const frames = () =>
+    video.evaluate((el: HTMLVideoElement) => el.getVideoPlaybackQuality().totalVideoFrames);
+  const before = await frames();
+  await expect.poll(frames, 'quadros novos').toBeGreaterThan(before + 5);
 }
