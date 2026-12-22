@@ -3,6 +3,7 @@ import type { AvatarAppearance } from '@vo/shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeOfficeMedia, fakeVideoFeed, type OfficeMedia } from '@/features/voice';
+import { useIsStageCovered } from '@/features/office/stage-cover';
 import { gridLayout } from './grid-layout';
 import { AURORA, feeds, Office, officeSession, others, trackedFeed } from './testing';
 import { VideoStage } from './video-stage';
@@ -134,6 +135,26 @@ describe('grade', () => {
     ]) {
       expect(content).toContain(reserved);
     }
+  });
+});
+
+describe('jogo atrás da reunião', () => {
+  function Probe() {
+    return <output>{useIsStageCovered() ? 'coberto' : 'à vista'}</output>;
+  }
+
+  it('avisa que o mapa está coberto, e que voltou quando a pessoa pede o mapa ou sai da sala', () => {
+    render(<Probe />);
+    const state = () => screen.getByRole('status').textContent;
+    expect(state()).toBe('à vista');
+    const view = renderMeeting({ others: others({ bruno: {} }) });
+    expect(state()).toBe('coberto');
+    fireEvent.click(button('Ver o mapa')!);
+    expect(state()).toBe('à vista');
+    fireEvent.click(button('Ver a reunião')!);
+    expect(state()).toBe('coberto');
+    view.unmount();
+    expect(state()).toBe('à vista');
   });
 });
 

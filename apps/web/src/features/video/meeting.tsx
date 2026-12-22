@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { buttonChip } from '@/components/ui';
+import { useStageCovered } from '@/features/office/stage-cover';
 import type { VideoFeed } from '@/features/voice';
 import { gridLayout } from './grid-layout';
 import { PixelIcon } from './icons';
@@ -30,6 +31,7 @@ export function Meeting({ name, people, screens, onFocusScreen, onShowMap }: Mee
   const [listOpen, setListOpen] = useState(false);
   const listId = useId();
   useWalkKeysHeld();
+  useStageCovered();
 
   const sharing = people.flatMap((person) =>
     person.screen ? [{ person, feed: person.screen }] : [],

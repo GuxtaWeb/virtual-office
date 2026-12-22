@@ -1,11 +1,13 @@
 'use client';
 
 import { renderAvatarSheet } from '@vo/avatar';
-import type { OfficeGame } from '@vo/game';
+import type { OfficeGame, PlayerVoice } from '@vo/game';
 import type { AvatarAppearance, MoveState, PlayerState, TilePos } from '@vo/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/lib/api';
 import { useOfficeSession } from '@/features/realtime';
+import { useOfficeMedia, type OfficeMedia } from '@/features/voice';
+import { useIsStageCovered } from './stage-cover';
 import { useOfficeGame } from './use-office-game';
 
 const HINT_MS = 2_500;
@@ -76,6 +78,27 @@ function syncPlayers(
   }
 }
 
+/**
+ * O sinal de voz de cada um. De quem está longe só se sabe se o microfone está ligado (vem do
+ * servidor do escritório); se está falando, só de quem se ouve.
+ */
+function syncVoices(
+  game: OfficeGame,
+  pushed: Map<string, PlayerVoice>,
+  players: ReadonlyMap<string, PlayerState>,
+  selfUserId: string,
+  { self, others }: Pick<OfficeMedia, 'self' | 'others'>,
+): void {
+  for (const userId of [...pushed.keys()]) if (!players.has(userId)) pushed.delete(userId);
+  for (const { userId, media } of players.values()) {
+    const feeds = userId === selfUserId ? self : others.get(userId);
+    const voice = feeds?.speaking ? 'speaking' : (feeds ?? media).mic ? 'on' : 'muted';
+    if (pushed.get(userId) === voice) continue;
+    game.setPlayerVoice(userId, voice);
+    pushed.set(userId, voice);
+  }
+}
+
 function hintFor(error: unknown): string | null {
   if (!(error instanceof ApiError)) return 'Não deu para andar agora.';
   switch (error.code) {
@@ -97,6 +120,7 @@ export function OfficeStage({ selfUserId }: { selfUserId: string }) {
   const session = useOfficeSession();
   const containerRef = useRef<HTMLDivElement>(null);
   const pushed = useRef(new Map<string, Pushed>());
+  const pushedVoices = useRef(new Map<string, PlayerVoice>());
   const sheetFor = useSheetCache();
   const [hint, setHint] = useState<string | null>(null);
 
@@ -128,6 +152,7 @@ export function OfficeStage({ selfUserId }: { selfUserId: string }) {
   useEffect(() => {
     // Jogo novo: nada foi entregue a ele ainda.
     pushed.current = new Map();
+    pushedVoices.current = new Map();
   }, [game]);
 
   const { players } = session;
@@ -135,6 +160,18 @@ export function OfficeStage({ selfUserId }: { selfUserId: string }) {
     if (!game) return;
     syncPlayers(game, pushed.current, players, selfUserId, sheetFor);
   }, [game, players, selfUserId, sheetFor]);
+
+  // Depois dos jogadores: o sinal só vale para quem já está no jogo.
+  const { self, others } = useOfficeMedia();
+  useEffect(() => {
+    if (!game) return;
+    syncVoices(game, pushedVoices.current, players, selfUserId, { self, others });
+  }, [game, players, selfUserId, self, others]);
+
+  const covered = useIsStageCovered();
+  useEffect(() => {
+    game?.setPaused(covered);
+  }, [game, covered]);
 
   const { lockedZoneIds } = session;
   useEffect(() => {

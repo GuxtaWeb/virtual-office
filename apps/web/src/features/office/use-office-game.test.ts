@@ -30,6 +30,8 @@ function fakeGame(): OfficeGame {
     setPlayerConnected: vi.fn(),
     showSpeech: vi.fn(),
     setLockedZones: vi.fn(),
+    setPlayerVoice: vi.fn(),
+    setPaused: vi.fn(),
     getPlayerPosition: vi.fn(() => null),
     destroy: vi.fn(),
   };

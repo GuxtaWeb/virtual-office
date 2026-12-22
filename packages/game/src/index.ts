@@ -1,4 +1,4 @@
-export type { GamePlayer, OfficeGame, OfficeGameOptions } from './types';
+export type { GamePlayer, OfficeGame, OfficeGameOptions, PlayerVoice } from './types';
 export { createOfficeGame } from './office-game';
 export type {
   EditorZone,

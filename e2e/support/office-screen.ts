@@ -30,6 +30,8 @@ interface Box {
 
 /** O balão de fala é branco; o piso mais claro do escritório não chega a isto. */
 const SPEECH_WHITE: Rgb = [250, 250, 250];
+/** Fundo do selo de quem fala: quase opaco, com um pouco do que há atrás. */
+const SPEAKING_BADGE: { min: Rgb; max: Rgb } = { min: [15, 120, 105], max: [50, 160, 150] };
 const WHITE: Rgb = [255, 255, 255];
 
 /**
@@ -195,6 +197,31 @@ export class OfficeScreen {
       },
       { base64: png.toString('base64'), min, max },
     );
+  }
+
+  /** `true` se o jogo desenha: em meio segundo, algum comando de desenho no canvas dele. */
+  async isDrawing(): Promise<boolean> {
+    return this.page.evaluate(async () => {
+      const contexts = [...document.querySelectorAll('canvas')].map((c) => c.getContext('webgl'));
+      const gl = contexts.find((context) => context !== null);
+      if (!gl) throw new Error('O jogo não está na página.');
+      const original = gl.drawArrays;
+      let draws = 0;
+      gl.drawArrays = (...args) => {
+        draws++;
+        original.apply(gl, args);
+      };
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      gl.drawArrays = original;
+      return draws > 0;
+    });
+  }
+
+  /** `true` se há o selo de quem fala à esquerda do nome de `other`. */
+  async seesSpeaking(other: OfficeScreen): Promise<boolean> {
+    const { x, y } = await this.feetOf(other.at);
+    const badge = { x: x - 60, y: y - 54 * this.zoom - 18, width: 60, height: 18 };
+    return (await this.countPixels(badge, SPEAKING_BADGE.min, SPEAKING_BADGE.max)) >= 100;
   }
 
   // ---------------------------------------------------------------- editor de mapa
