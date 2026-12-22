@@ -10,7 +10,7 @@
 /** Para onde vai quem entra sem um `next` válido. */
 export const AFTER_LOGIN_PATH = '/offices';
 
-/** Prefixos que exigem sessão. `/admin` chega na Fase 4 (agente Administração). */
+/** Prefixos que exigem sessão. O convite (`/invites/*`) abre sem login. */
 export const PROTECTED_PATH_PREFIXES = ['/offices', '/avatar', '/admin'] as const;
 
 /** Páginas de onde não faz sentido "voltar" depois do login. */
@@ -75,4 +75,14 @@ export function registerPath(next?: string): string {
 
 export function officePath(officeId: string): string {
   return `/offices/${encodeURIComponent(officeId)}`;
+}
+
+/** Pessoas, convites e nome do escritório. */
+export function adminPath(officeId: string): string {
+  return `/admin/${encodeURIComponent(officeId)}`;
+}
+
+/** O link que se manda para convidar alguém. */
+export function invitePath(token: string): string {
+  return `/invites/${encodeURIComponent(token)}`;
 }

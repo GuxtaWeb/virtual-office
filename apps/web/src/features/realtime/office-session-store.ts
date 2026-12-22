@@ -277,8 +277,8 @@ export class OfficeSessionStore {
         break;
       }
       case 'player:updated': {
-        const { userId, displayName, avatar } = raw as Payload<'player:updated'>;
-        this.patchPlayer(userId, { displayName, avatar });
+        const { userId, displayName, avatar, role } = raw as Payload<'player:updated'>;
+        this.patchPlayer(userId, { displayName, avatar, role });
         break;
       }
       case 'player:media': {

@@ -26,7 +26,7 @@ Você é o agente Multiplayer. O servidor é a autoridade de posição: você cu
 
 - `docs/EVENTS.md` inteiro: você implementa quase todo.
 - `@vo/shared`: `ClientToServerEvents`, `ServerToClientEvents`, `InterServerEvents`, `SocketData`, `clientEventSchemas`, `SOCKET_AUTH_ERROR`, `PlayerState`, `OfficeSnapshot`, `MoveState`, `idleMove`, `nextAnchor`, `composeMove`, `currentTile`, `sampleMove`, `findPath`, `buildWalkGrid`, `createZoneLookup`, `PRESENCE_GRACE_MS`, `MAX_PLAYERS_PER_OFFICE`, `MAX_PATH_TILES`, `RATE_LIMITS`, `MEDIA_OFF`.
-- API (F1-05): `AppIoAdapter`, `RealtimeEmitter`, `rooms`, `toAck`, `PresenceReader`, `OfficeAccessService` e `OfficeMapService`. No `DomainEvents`, você assina `user.profile-updated` e, na Fase 4, `office.member-removed` e `office.map-updated`.
+- API (F1-05): `AppIoAdapter`, `RealtimeEmitter`, `rooms`, `toAck`, `PresenceReader`, `OfficeAccessService` e `OfficeMapService`. No `DomainEvents`, você assina `user.profile-updated` e, na Fase 4, `office.member-removed`, `office.member-updated` e `office.map-updated`.
 - Web: `connectOfficeSocket`, `emitWithAck` e `refreshSession` (`apps/web/src/lib`, Frontend), `createOfficeGame` e `OfficeGame` (`@vo/game`) e `renderAvatarSheet` (`@vo/avatar`).
 
 ## Suas tarefas
@@ -36,6 +36,14 @@ Você é o agente Multiplayer. O servidor é a autoridade de posição: você cu
 | F2-MP-01 | `PresenceService` (Redis) implementando `PresenceReader`; gateway `office:join`/`office:leave` com snapshot, um socket por usuário e `session:replaced`  |
 | F2-MP-02 | `player:move` autoritativo (A\* + `nextAnchor` + rate limit) e `player:moved`; tranca de sala privada (`zone:lock`, `zone:locked`, liberação automática) |
 | F2-MP-03 | Reconexão: tolerância de 30 s, `player:presence`, `player:left`; cliente `features/realtime` + `features/office` ligando o socket ao `OfficeGame`        |
+| F4-MP-01 | Mudanças ao vivo: mapa salvo, membro removido e papel novo                                                                                               |
+
+## O que não pode faltar (plano da Fase 4)
+
+`docs/superpowers/plans/2026-12-22-fase-4-expansao.md`, WP-MP (F4-MP-01):
+
+- Mapa salvo: `office:map-updated` antes dos `player:moved` de quem precisou mudar de lugar (`moveAfterMapChange`), e a tranca de sala que sumiu cai.
+- Membro removido: sai na hora, com `office:removed` só para ele, e não volta. Papel novo vale na hora, inclusive para entrar em sala trancada.
 
 ## O que não pode faltar (plano da Fase 2)
 

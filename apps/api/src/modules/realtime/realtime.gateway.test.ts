@@ -502,7 +502,12 @@ describe('user.profile-updated', () => {
       .get(DomainEvents)
       .emit('user.profile-updated', { userId: 'ana', displayName: 'Ana Maria', avatar });
 
-    await expect(updated).resolves.toEqual({ userId: 'ana', displayName: 'Ana Maria', avatar });
+    await expect(updated).resolves.toEqual({
+      userId: 'ana',
+      displayName: 'Ana Maria',
+      avatar,
+      role: 'OWNER',
+    });
     const player = await h.app.get(PresenceReader).getPlayer(OFFICE, 'ana');
     expect(player).toMatchObject({ displayName: 'Ana Maria', avatar });
   });
@@ -871,6 +876,21 @@ describe('queda do socket e reconexão', () => {
     h.clock.advance(GRACE);
     await sleep(100);
     expect(left).toEqual([]);
+  });
+
+  it('quem volta com outro papel é anunciado com player:updated', async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    await join(bruno);
+    await drop(bruno);
+    h.prisma.addUser('bruno', 'Bruno', { [OFFICE]: 'ADMIN' });
+
+    const updated = next(ana, 'player:updated');
+    await join(await connect(h, 'bruno'));
+    await expect(updated).resolves.toMatchObject({ userId: 'bruno', role: 'ADMIN' });
   });
 
   it('reconexão em menos de 3 s (troca de token) não gera evento nenhum', async () => {

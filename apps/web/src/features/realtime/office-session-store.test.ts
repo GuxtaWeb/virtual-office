@@ -172,7 +172,12 @@ describe('OfficeSessionStore: eventos', () => {
     socket.serverEmit('player:moved', { userId: 'bruno', move });
     socket.serverEmit('player:moved', { userId: 'bruno', move });
     socket.serverEmit('player:presence', { userId: 'bruno', connected: false });
-    socket.serverEmit('player:updated', { userId: 'bruno', displayName: 'Bruno B', avatar });
+    socket.serverEmit('player:updated', {
+      userId: 'bruno',
+      displayName: 'Bruno B',
+      avatar,
+      role: 'ADMIN',
+    });
     socket.serverEmit('player:media', { userId: 'bruno', mic: true, camera: false, screen: true });
     socket.serverEmit('zone:locked', { zoneId: 'meeting-a', locked: true, byUserId: 'carla' });
     socket.serverEmit('player:left', { userId: 'carla' });
@@ -186,6 +191,7 @@ describe('OfficeSessionStore: eventos', () => {
         connected: false,
         displayName: 'Bruno B',
         avatar,
+        role: 'ADMIN',
         media: { mic: true, camera: false, screen: true },
       }),
     );

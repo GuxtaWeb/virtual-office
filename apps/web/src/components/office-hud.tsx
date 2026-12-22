@@ -8,6 +8,7 @@ import {
   type OfficeSession,
   type OfficeSessionStatus,
 } from '@/features/realtime';
+import { adminPath } from '@/lib/routes';
 import { useSession } from '@/lib/session-store';
 import { describeError } from '@/lib/validation';
 import { buttonChip, floatingPanel } from './ui';
@@ -35,12 +36,14 @@ const LOCK_MESSAGES: Partial<Record<ErrorCode, string>> = {
 /**
  * Barra sobre o canvas do escritório: volta para a lista, nome do escritório,
  * conexão, zona atual com "Trancar sala"/"Destrancar" nas zonas `PRIVATE`,
- * "Seu avatar" e "Sair" (da conta). Voz e vídeo ficam na `MediaBar`.
+ * "Editar mapa" (dono e administradores), "Pessoas", "Seu avatar" e "Sair" (da
+ * conta). Voz e vídeo ficam na `MediaBar`. Sem `onEditMap`, o editor já está aberto.
  */
-export function OfficeHud() {
+export function OfficeHud({ onEditMap }: { onEditMap?: () => void }) {
   const session = useOfficeSession();
   const logout = useSession((s) => s.logout);
-  const { snapshot, selfZoneId, status } = session;
+  const { snapshot, selfZoneId, status, players, selfUserId } = session;
+  const role = (selfUserId && players.get(selfUserId)?.role) || 'MEMBER';
   const zone = (selfZoneId && snapshot?.map.zones.find((z) => z.id === selfZoneId)) || null;
   const connection = STATUS[status];
 
@@ -80,7 +83,17 @@ export function OfficeHud() {
         ) : null}
       </div>
 
-      <div className={`${floatingPanel} flex items-center gap-1.5 px-2 py-1.5`}>
+      <div className={`${floatingPanel} flex flex-wrap items-center gap-1.5 px-2 py-1.5`}>
+        {snapshot && onEditMap && role !== 'MEMBER' ? (
+          <button type="button" onClick={onEditMap} className={buttonChip}>
+            Editar mapa
+          </button>
+        ) : null}
+        {snapshot ? (
+          <Link href={adminPath(snapshot.office.id)} className={buttonChip}>
+            Pessoas
+          </Link>
+        ) : null}
         <Link href="/avatar" className={buttonChip}>
           Seu avatar
         </Link>

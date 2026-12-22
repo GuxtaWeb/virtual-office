@@ -229,7 +229,7 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy, BeforeApp
     { previous, next }: SeatClaim,
   ): void {
     const others = this.emitter.toOffice(officeId).except(socket.id);
-    const { userId, displayName, avatar } = next.player;
+    const { userId, displayName, avatar, role } = next.player;
     if (!previous) {
       others.emit('player:joined', next.player);
       return;
@@ -244,9 +244,10 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy, BeforeApp
     if (!previous.player.connected) others.emit('player:presence', { userId, connected: true });
     if (
       previous.player.displayName !== displayName ||
+      previous.player.role !== role ||
       JSON.stringify(previous.player.avatar) !== JSON.stringify(avatar)
     ) {
-      others.emit('player:updated', { userId, displayName, avatar });
+      others.emit('player:updated', { userId, displayName, avatar, role });
     }
   }
 
@@ -514,7 +515,10 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy, BeforeApp
           ),
         );
         if (result.outcome === 'updated') {
-          this.emitter.toOffice(officeId).emit('player:updated', { userId, displayName, avatar });
+          const { role } = result.next!.player;
+          this.emitter
+            .toOffice(officeId)
+            .emit('player:updated', { userId, displayName, avatar, role });
         }
       }),
     );

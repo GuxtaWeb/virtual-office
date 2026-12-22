@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   AFTER_LOGIN_PATH,
+  adminPath,
   firstParam,
+  invitePath,
   isProtectedPath,
   loginPath,
   officePath,
@@ -92,6 +94,18 @@ describe('isProtectedPath()', () => {
     for (const path of ['/', '/demo', '/login', '/register', '/officesx', '/avatars', '']) {
       expect(isProtectedPath(path), path).toBe(false);
     }
+  });
+});
+
+describe('adminPath() e invitePath()', () => {
+  it('codificam o id e o token', () => {
+    expect(adminPath('demo-office')).toBe('/admin/demo-office');
+    expect(invitePath('a/b')).toBe('/invites/a%2Fb');
+  });
+
+  it('o convite abre sem login; as pessoas do escritório, não', () => {
+    expect(isProtectedPath(invitePath('abc'))).toBe(false);
+    expect(isProtectedPath(adminPath('demo-office'))).toBe(true);
   });
 });
 

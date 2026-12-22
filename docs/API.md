@@ -161,12 +161,12 @@ Além dos erros da tabela, valem para todas as rotas:
 **Administração (F4-AD-01)**
 
 - `PATCH /offices/:id` renomeia o escritório (`officeNameSchema`).
-- `PATCH /offices/:id/members/:userId` é só do `OWNER`. O corpo aceita `role` `ADMIN` ou `MEMBER`, e o papel do `OWNER` não muda.
-- `DELETE /offices/:id/members/:userId`: `OWNER` e `ADMIN` removem membros, e qualquer membro pode sair passando o próprio `userId`. `ADMIN` não remove `ADMIN` nem `OWNER`. O `OWNER` não sai. A remoção publica `office.member-removed { officeId, userId }`, e o Multiplayer derruba o jogador do escritório.
+- `PATCH /offices/:id/members/:userId` é só do `OWNER`. O corpo aceita `role` `ADMIN` ou `MEMBER`, e o papel do `OWNER` não muda (403). A mudança publica `office.member-updated { officeId, userId, role }`, e vale na hora para quem está no escritório.
+- `DELETE /offices/:id/members/:userId`: `OWNER` e `ADMIN` removem membros, e qualquer membro pode sair passando o próprio `userId`. `ADMIN` não remove outro `ADMIN` nem o `OWNER`. O `OWNER` não sai. A remoção publica `office.member-removed { officeId, userId }`, e o Multiplayer derruba o jogador do escritório.
 - `POST /offices/:id/invites`: `expiresInHours` de 1 a 720 (padrão 168) e `maxUses` de 1 a 100 (padrão 10). Um corpo `{}` usa os padrões. O `token` do `InviteDto` vai no link do convite.
 - `DELETE /offices/:id/invites/:inviteId` revoga o convite (`revokedAt`); não apaga a linha.
 - `GET /invites/:token` é a prévia pública: `officeName`, `invitedBy`, `expiresAt` e `valid`. Token inexistente → 404.
-- `POST /invites/:token/accept` torna a pessoa `MEMBER` e conta um uso. Quem já é membro recebe o `OfficeDto` sem mudança (idempotente). Convite expirado, revogado ou esgotado → 410 `INVITE_INVALID`.
+- `POST /invites/:token/accept` torna a pessoa `MEMBER` e conta um uso. Quem já é membro recebe o `OfficeDto` sem mudança e sem gastar um uso, mesmo com o convite vencido. Convite expirado, revogado ou esgotado → 410 `INVITE_INVALID`.
 
 **Mapa (F4-ME-01)**
 

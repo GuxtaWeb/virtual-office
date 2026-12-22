@@ -69,6 +69,7 @@ export interface ServerToClientEvents {
     userId: string;
     displayName: string;
     avatar: AvatarAppearance;
+    role: OfficeRole;
   }) => void;
   'chat:message': (payload: ChatMessageDto) => void;
   /** A mesma conta entrou no escritório por outro socket; este foi desligado. */
@@ -77,8 +78,10 @@ export interface ServerToClientEvents {
   'player:media': (payload: { userId: string } & MediaState) => void;
   /** Fase 2 (Multiplayer). `byUserId` é `null` quando a tranca se desfaz sozinha. */
   'zone:locked': (payload: { zoneId: string; locked: boolean; byUserId: string | null }) => void;
-  /** Fase 4. */
+  /** Alguém salvou o mapa. Quem ficou em lugar impossível recebe `player:moved` logo depois. */
   'office:map-updated': (payload: { mapVersion: number; map: OfficeMapData }) => void;
+  /** Só para quem deixou de ser membro: o socket já saiu das salas do escritório. */
+  'office:removed': (payload: Empty) => void;
 }
 
 export type InterServerEvents = Record<string, never>;
