@@ -1,7 +1,7 @@
 # modules/realtime
 
 - **Dono:** agente Multiplayer (`multiplayer`).
-- **Fase:** 2, tarefas F2-MP-01, F2-MP-02 e F2-MP-03.
+- **Fase:** 2 (F2-MP-01, F2-MP-02 e F2-MP-03) e 4 (F4-MP-01, mudanças ao vivo).
 
 Presença e movimento em tempo real (PROJECT.md §7.5; contrato em `docs/EVENTS.md`).
 
@@ -10,6 +10,7 @@ Presença e movimento em tempo real (PROJECT.md §7.5; contrato em `docs/EVENTS.
 | `realtime.gateway.ts`      | `@WebSocketGateway()`: valida cada payload com `clientEventSchemas` e responde `Ack<T>` pelo `toAck`                                                  |
 | `realtime.service.ts`      | regras: `office:join` (snapshot, lotação, um socket por usuário, `session:replaced`), `office:leave`, `player:move`, `zone:lock`, mídia e a varredura |
 | `movement-rules.ts`        | `planMove` (rota de `player:move`, sem efeitos) e `occupiedZoneIds` (zonas com alguém dentro agora)                                                   |
+| `relocate.ts`              | `moveAfterMapChange`: o movimento de alguém depois que o mapa mudou, sem efeitos                                                                      |
 | `zone-lock.service.ts`     | `ZoneLockService` (Redis `zonelock:{officeId}`): trancar, destrancar e soltar a tranca das salas vazias                                               |
 | `rate-limiter.ts`          | `RateLimiter` (Redis `ratelimit:{escopo}:{id}`): `RATE_LIMITS.move` por socket                                                                        |
 | `presence.service.ts`      | `PresenceService` (Redis `presence:{officeId}`), implementa o `PresenceReader` que Chat e Voz injetam                                                 |
@@ -36,6 +37,27 @@ Presença e movimento em tempo real (PROJECT.md §7.5; contrato em `docs/EVENTS.
   `player:left` e `zone:locked` vão para a sala toda.
 - **Perfil:** o `user.profile-updated` (Backend) atualiza a presença em cada escritório de que a pessoa é
   membro e emite `player:updated` onde ela está.
+
+### Mudanças ao vivo (EVENTS.md §3.2 e §10)
+
+- **Ler de novo depois de gravar:** o mapa, o papel e o vínculo mudam no banco a qualquer momento, até por outra
+  instância da API, e só a instância que fez a mudança recebe o evento de domínio. Quem grava uma presença com base
+  neles (`office:join`, `player:move`, o próprio `office.map-updated`) confere o banco de novo logo depois. Ou essa
+  leitura já traz a mudança, ou o evento, publicado depois do commit, encontra o que foi gravado e corrige.
+- **`office.map-updated`:** `office:map-updated` primeiro; depois, na fila de cada pessoa (inclusive quem está na
+  tolerância), `moveAfterMapChange`, com `player:moved` só para quem mudou, inclusive para ela mesma. Se outra versão
+  foi salva no meio, refaz com ela. No fim, cai a tranca das salas que sumiram, viraram abertas ou esvaziaram.
+- **`moveAfterMapChange`:** o caminho é cortado no último tile bom, sem salto. Quem está em cima do bloqueio vai para
+  o tile livre ao lado, de preferência um com saída para o `spawn` (para não ficar preso numa sala que a parede
+  fechou); ilhado, vai para o `spawn`. O que já ficou para trás não conta.
+- **`office.member-removed`:** apaga a presença, tira os sockets da pessoa da sala do escritório em todas as
+  instâncias e emite `office:removed` só para o socket dono da presença. `socket.data.officeId` é zerado pelo aviso
+  `leave-room` do adapter, na instância onde o socket está: é por isso que `chat:send` também responde
+  `NOT_IN_OFFICE`.
+- **`office.member-updated`:** o papel vem do banco, não do evento, para duas trocas seguidas terminarem no papel que
+  ficou. Vale a partir do próximo `player:move`; uma rota já aceita para dentro de uma sala trancada continua.
+- **`office:join` desfeito:** se a pessoa foi removida, saiu ou caiu enquanto entrava, a presença volta para quem a
+  tinha (a outra aba ou a tolerância), e ninguém recebe `player:joined`.
 
 ### Movimento (`player:move`, EVENTS.md §4.2)
 

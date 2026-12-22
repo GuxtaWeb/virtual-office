@@ -67,6 +67,13 @@ describe('OfficesScreen', () => {
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok-ana');
   });
 
+  it('cada escritório leva às suas pessoas', async () => {
+    stubApi({ 'GET /offices': () => [office()] });
+    render(<OfficesScreen />);
+    const link = await screen.findByRole('link', { name: 'Pessoas de Escritório Demo' });
+    expect(link.getAttribute('href')).toBe('/admin/demo-office');
+  });
+
   it('nome com marcação aparece como texto', async () => {
     stubApi({ 'GET /offices': () => [office({ name: '<img src=x onerror=alert(1)>' })] });
     render(<OfficesScreen />);

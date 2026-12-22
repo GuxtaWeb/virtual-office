@@ -14,7 +14,8 @@ const cardClass =
 export function OfficeView() {
   const session = useOfficeSession();
   const { status, error, snapshot, selfUserId } = session;
-  const showStage = snapshot !== null && selfUserId !== null && status !== 'replaced';
+  const ended = status === 'replaced' || status === 'error';
+  const showStage = snapshot !== null && selfUserId !== null && !ended;
 
   return (
     <div className="absolute inset-0 bg-ink-950">
@@ -36,7 +37,7 @@ export function OfficeView() {
         </div>
       ) : status === 'error' ? (
         <div className="absolute inset-0 grid place-items-center">
-          <div className={cardClass}>
+          <div role="alert" className={cardClass}>
             <p>{error?.message ?? 'Não foi possível entrar no escritório.'}</p>
             <Link href="/offices" className="text-ink-100 underline underline-offset-2">
               Voltar aos escritórios

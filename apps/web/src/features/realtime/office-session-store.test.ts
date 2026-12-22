@@ -172,7 +172,12 @@ describe('OfficeSessionStore: eventos', () => {
     socket.serverEmit('player:moved', { userId: 'bruno', move });
     socket.serverEmit('player:moved', { userId: 'bruno', move });
     socket.serverEmit('player:presence', { userId: 'bruno', connected: false });
-    socket.serverEmit('player:updated', { userId: 'bruno', displayName: 'Bruno B', avatar });
+    socket.serverEmit('player:updated', {
+      userId: 'bruno',
+      displayName: 'Bruno B',
+      avatar,
+      role: 'ADMIN',
+    });
     socket.serverEmit('player:media', { userId: 'bruno', mic: true, camera: false, screen: true });
     socket.serverEmit('zone:locked', { zoneId: 'meeting-a', locked: true, byUserId: 'carla' });
     socket.serverEmit('player:left', { userId: 'carla' });
@@ -186,6 +191,7 @@ describe('OfficeSessionStore: eventos', () => {
         connected: false,
         displayName: 'Bruno B',
         avatar,
+        role: 'ADMIN',
         media: { mic: true, camera: false, screen: true },
       }),
     );
@@ -229,6 +235,95 @@ describe('OfficeSessionStore: eventos', () => {
     const edited = { ...map, spawn: { x: 2, y: 20 } };
     socket.serverEmit('office:map-updated', { mapVersion: 2, map: edited });
     expect(session().snapshot).toMatchObject({ mapVersion: 2, map: edited });
+  });
+
+  it('nunca volta para uma versão antiga do mapa, nem com o que chegou antes do ack', async () => {
+    const old = { ...map, spawn: { x: 2, y: 20 } };
+    store.start();
+    socket.serverConnect();
+    socket.serverEmit('office:map-updated', { mapVersion: 2, map: old });
+    socket.respond('office:join', { ok: true, data: snapshot({ mapVersion: 3 }) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session().snapshot).toMatchObject({ mapVersion: 3, map });
+
+    const before = session();
+    socket.serverEmit('office:map-updated', { mapVersion: 2, map: old });
+    socket.serverEmit('office:map-updated', { mapVersion: 3, map: old });
+    expect(session()).toBe(before);
+  });
+
+  it('sala nova embaixo de quem está parado: selfZoneId muda junto com o mapa', async () => {
+    await joined();
+    expect(session().selfZoneId).toBe('reception');
+    const zones = map.zones.map((z) => (z.id === 'reception' ? { ...z, id: 'sala-nova' } : z));
+    socket.serverEmit('office:map-updated', { mapVersion: 2, map: { ...map, zones } });
+    expect(session().selfZoneId).toBe('sala-nova');
+    socket.serverEmit('office:map-updated', { mapVersion: 3, map: { ...map, zones: [] } });
+    expect(session().selfZoneId).toBeNull();
+  });
+});
+
+describe('OfficeSessionStore: removido do escritório', () => {
+  const MESSAGE = 'Você não faz mais parte deste escritório.';
+
+  function expectRemoved(): void {
+    const s = session();
+    expect(s.status).toBe('error');
+    expect(s.error).toBeInstanceOf(ApiError);
+    expect(s.error?.message).toBe(MESSAGE);
+    // Nada do escritório continua na tela nem alimenta a conversa.
+    expect([s.snapshot, s.players.size, s.selfZoneId, s.lockedZoneIds.size]).toEqual([
+      null,
+      0,
+      null,
+      0,
+    ]);
+  }
+
+  it('office:removed → error com o aviso, avisa quem assina e as ações são recusadas', async () => {
+    await joined();
+    const handler = vi.fn();
+    session().on('office:removed', handler);
+    socket.serverEmit('office:removed', {});
+    expectRemoved();
+    expect(handler).toHaveBeenCalledTimes(1);
+    await expect(session().move({ x: 1, y: 1 })).rejects.toMatchObject({ code: 'NOT_IN_OFFICE' });
+    // Um evento atrasado não traz ninguém de volta.
+    socket.serverEmit('player:joined', player('carla'));
+    expectRemoved();
+  });
+
+  it('não reconecta nem refaz o join, nem quando o socket cai e volta', async () => {
+    await joined();
+    socket.serverEmit('office:removed', {});
+    socket.serverDisconnect('io server disconnect');
+    expectRemoved();
+    socket.serverConnect();
+    await vi.advanceTimersByTimeAsync(JOIN_RETRY_MS * 5);
+    expect(socket.connectCalls).toBe(0);
+    expect(socket.pending('office:join')).toHaveLength(0);
+    expectRemoved();
+  });
+
+  it('desliga o socket, para ele não ficar tentando voltar sozinho', async () => {
+    await joined();
+    socket.serverEmit('office:removed', {});
+    expect(socket.connected).toBe(false);
+    store.stop();
+    expect(socket.pending('office:leave')).toHaveLength(0);
+  });
+
+  it.each([
+    ['aceito', { ok: true as const, data: snapshot() }],
+    ['recusado', { ok: false as const, error: { code: 'INTERNAL' as const, message: 'falhou' } }],
+  ])('removido durante o join: o ack %s que chega depois não muda o aviso', async (_, response) => {
+    store.start();
+    socket.serverConnect();
+    socket.serverEmit('office:removed', {});
+    socket.respond('office:join', response);
+    await vi.advanceTimersByTimeAsync(JOIN_RETRY_MS * 2);
+    expectRemoved();
+    expect(socket.pending('office:join')).toHaveLength(0);
   });
 });
 

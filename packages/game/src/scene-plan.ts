@@ -1,5 +1,6 @@
 import {
   buildWalkGrid,
+  furnitureFootprint,
   seatFacing,
   tileToScreen,
   type Direction,
@@ -7,7 +8,7 @@ import {
   type OfficeMapData,
   type TilePos,
 } from '@vo/shared';
-import type { RenderedArt, Rotation } from './art-model';
+import type { Rotation } from './art-model';
 import { DEPTH, frontDepth, objectDepth } from './depth';
 import { floorFrameName, floorVariant } from './floor-art';
 import { isDecal, isTallFurniture, renderFurniture } from './furniture-art';
@@ -73,12 +74,11 @@ function backCorner(x: number, y: number) {
   return tileToScreen({ x: x - 0.5, y: y - 0.5 });
 }
 
-function furnitureSprites(
-  f: FurnitureInstance,
-  art: RenderedArt,
-  key: string,
-  frames: Map<string, Pixels>,
-): PlanSprite[] {
+/** Recortes de um móvel no lugar dele. A arte usada vai para `frames`. */
+export function furnitureSprites(f: FurnitureInstance, frames: Map<string, Pixels>): PlanSprite[] {
+  const rotation = (((f.rotation % 4) + 4) % 4) as Rotation;
+  const art = renderFurniture(f.kind, rotation);
+  const key = `furn:${f.kind}:${rotation}`;
   const origin = backCorner(f.x, f.y);
   const decal = isDecal(f.kind);
   if (decal) {
@@ -119,6 +119,44 @@ function furnitureSprites(
   });
 }
 
+/** Recorte da parede do tile, ou `null` se não há parede. A arte usada vai para `frames`. */
+export function wallSprite(
+  map: OfficeMapData,
+  x: number,
+  y: number,
+  frames: Map<string, Pixels>,
+): PlanSprite | null {
+  const kind = map.walls[y * map.width + x];
+  if (kind == null) return null;
+  const n = wallNeighbors(map, x, y);
+  const frame = wallArtKey(kind, n);
+  const s = renderWall(kind, n).slices[0]!;
+  frames.set(frame, s.pixels);
+  const origin = backCorner(x, y);
+  return {
+    frame,
+    x: origin.x + s.offsetX,
+    y: origin.y + s.offsetY,
+    depth: objectDepth({ x, y }),
+    tile: { x, y },
+    layer: 'wall',
+    owner: `wall:${x},${y}`,
+    front: false,
+    fadeable: true,
+    pickable: true,
+  };
+}
+
+/** Área do mundo ocupada por um mapa deste tamanho, com paredes na borda de trás. */
+export function mapBounds({ width, height }: { width: number; height: number }): WorldBounds {
+  return {
+    minX: tileToScreen({ x: -0.5, y: height - 0.5 }).x,
+    maxX: tileToScreen({ x: width - 0.5, y: -0.5 }).x,
+    minY: tileToScreen({ x: -0.5, y: -0.5 }).y - WALL_HEIGHT,
+    maxY: tileToScreen({ x: width - 0.5, y: height - 0.5 }).y,
+  };
+}
+
 export function buildScenePlan(map: OfficeMapData): ScenePlan {
   const { width, height } = map;
   const floor: FloorBob[] = [];
@@ -141,42 +179,18 @@ export function buildScenePlan(map: OfficeMapData): ScenePlan {
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const kind = map.walls[y * width + x];
-      if (kind == null) continue;
-      const n = wallNeighbors(map, x, y);
-      const art = renderWall(kind, n);
-      const frame = wallArtKey(kind, n);
-      frames.set(frame, art.slices[0]!.pixels);
-      const origin = backCorner(x, y);
-      const s = art.slices[0]!;
-      sprites.push({
-        frame,
-        x: origin.x + s.offsetX,
-        y: origin.y + s.offsetY,
-        depth: objectDepth({ x, y }),
-        tile: { x, y },
-        layer: 'wall',
-        owner: `wall:${x},${y}`,
-        front: false,
-        fadeable: true,
-        pickable: true,
-      });
+      const wall = wallSprite(map, x, y, frames);
+      if (wall) sprites.push(wall);
     }
   }
 
   const seats = new Map<number, Direction>();
   for (const f of map.furniture) {
-    const rotation = (((f.rotation % 4) + 4) % 4) as Rotation;
-    const art = renderFurniture(f.kind, rotation);
-    sprites.push(...furnitureSprites(f, art, `furn:${f.kind}:${rotation}`, frames));
-    const facing = seatFacing(f.kind, rotation);
+    sprites.push(...furnitureSprites(f, frames));
+    const facing = seatFacing(f.kind, f.rotation);
     if (facing) {
-      for (let dy = 0; dy < art.h; dy++) {
-        for (let dx = 0; dx < art.w; dx++) {
-          const tx = f.x + dx;
-          const ty = f.y + dy;
-          if (tx < width && ty < height) seats.set(ty * width + tx, facing);
-        }
+      for (const t of furnitureFootprint(f)) {
+        if (t.x < width && t.y < height) seats.set(t.y * width + t.x, facing);
       }
     }
   }
@@ -184,11 +198,7 @@ export function buildScenePlan(map: OfficeMapData): ScenePlan {
   // Ordem estável por profundidade: o Phaser também ordena de forma estável.
   sprites.sort((a, b) => a.depth - b.depth);
 
-  const left = tileToScreen({ x: -0.5, y: height - 0.5 }).x;
-  const right = tileToScreen({ x: width - 0.5, y: -0.5 }).x;
-  const top = tileToScreen({ x: -0.5, y: -0.5 }).y - WALL_HEIGHT;
-  const bottom = tileToScreen({ x: width - 0.5, y: height - 0.5 }).y;
-  const bounds = { minX: left, maxX: right, minY: top, maxY: bottom };
+  const bounds = mapBounds(map);
   for (const s of sprites) {
     const p = frames.get(s.frame)!;
     bounds.minX = Math.min(bounds.minX, s.x);

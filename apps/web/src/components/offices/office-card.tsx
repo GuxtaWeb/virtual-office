@@ -1,8 +1,8 @@
 import type { OfficeDto, OfficeRole } from '@vo/shared';
 import Link from 'next/link';
 import { formatMemberCount, ROLE_LABELS } from '@/lib/office-labels';
-import { officePath } from '@/lib/routes';
-import { buttonPrimary } from '../ui';
+import { adminPath, officePath } from '@/lib/routes';
+import { buttonGhost, buttonPrimary } from '../ui';
 
 const ROLE_STYLES: Readonly<Record<OfficeRole, string>> = {
   OWNER: 'bg-ember-500/15 text-ember-300 ring-ember-500/30',
@@ -10,7 +10,7 @@ const ROLE_STYLES: Readonly<Record<OfficeRole, string>> = {
   MEMBER: 'bg-ink-800 text-ink-200 ring-ink-600',
 };
 
-/** Um escritório da lista: nome, o seu papel, quantos membros e "Entrar". */
+/** Um escritório da lista: nome, o seu papel, quantos membros, "Entrar" e "Pessoas". */
 export function OfficeCard({ office }: { office: OfficeDto }) {
   return (
     <li className="flex flex-col rounded-xl bg-ink-900 p-5 ring-1 ring-ink-700 transition-shadow hover:ring-ink-600">
@@ -24,13 +24,22 @@ export function OfficeCard({ office }: { office: OfficeDto }) {
         </span>
       </div>
       <p className="mt-2 flex-1 text-sm text-ink-300">{formatMemberCount(office.memberCount)}</p>
-      <Link
-        href={officePath(office.id)}
-        aria-label={`Entrar em ${office.name}`}
-        className={`${buttonPrimary} mt-5 self-start`}
-      >
-        Entrar
-      </Link>
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <Link
+          href={officePath(office.id)}
+          aria-label={`Entrar em ${office.name}`}
+          className={buttonPrimary}
+        >
+          Entrar
+        </Link>
+        <Link
+          href={adminPath(office.id)}
+          aria-label={`Pessoas de ${office.name}`}
+          className={buttonGhost}
+        >
+          Pessoas
+        </Link>
+      </div>
     </li>
   );
 }

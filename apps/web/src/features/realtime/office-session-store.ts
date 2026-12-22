@@ -11,7 +11,7 @@ import {
   type ServerToClientEvents,
   type TilePos,
 } from '@vo/shared';
-import { ApiError } from '@/lib/api';
+import { ApiError, apiErrorFromCode } from '@/lib/api';
 import { emitWithAck, type OfficeSocket } from '@/lib/socket';
 import type { OfficeSession, OfficeSessionStatus } from './office-session';
 import { tokenExpiresAt } from './token-expiry';
@@ -39,10 +39,11 @@ const SERVER_EVENTS = [
   'session:replaced',
   'zone:locked',
   'office:map-updated',
+  'office:removed',
 ] as const satisfies readonly ServerEvent[];
 
 /** Eventos que mudam o estado e esperam o snapshot quando chegam durante o join. */
-type StateEvent = Exclude<ServerEvent, 'chat:message' | 'session:replaced'>;
+type StateEvent = Exclude<ServerEvent, 'chat:message' | 'session:replaced' | 'office:removed'>;
 
 /** Erros de `office:join` que não adianta tentar de novo. */
 const TERMINAL_JOIN_ERRORS: ReadonlySet<ErrorCode> = new Set([
@@ -90,6 +91,9 @@ const INITIAL: State = {
 const notInOffice = () =>
   new ApiError(409, 'NOT_IN_OFFICE', 'Você ainda não está no escritório. Aguarde a conexão.');
 
+const noLongerMember = () =>
+  apiErrorFromCode('FORBIDDEN', 'Você não faz mais parte deste escritório.');
+
 /**
  * Sessão de um escritório no cliente (docs/EVENTS.md §1.1 e §7), sem React: conecta o socket,
  * faz `office:join`, aplica os eventos, reconecta (refazendo o join, com snapshot novo) e renova
@@ -105,6 +109,8 @@ export class OfficeSessionStore {
   private running = false;
   private joining = false;
   private replaced = false;
+  /** Deixou de ser membro: a sessão acabou, e nada a traz de volta. */
+  private removed = false;
   private buffered: { event: StateEvent; payload: unknown }[] = [];
   private zoneOf: ReturnType<typeof createZoneLookup> | null = null;
   private joinRetry: ReturnType<typeof setTimeout> | null = null;
@@ -126,6 +132,7 @@ export class OfficeSessionStore {
     if (this.running) return;
     this.running = true;
     this.replaced = false;
+    this.removed = false;
     const socket = this.deps.connect();
     this.socket = socket;
     socket.on('connect', this.onConnect);
@@ -177,7 +184,7 @@ export class OfficeSessionStore {
   };
 
   private readonly onDisconnect = (reason: string): void => {
-    if (!this.running) return;
+    if (!this.running || this.removed) return;
     this.joining = false;
     if (this.replaced) {
       this.setState({ status: 'replaced' });
@@ -190,17 +197,17 @@ export class OfficeSessionStore {
 
   private async join(): Promise<void> {
     const socket = this.socket;
-    if (!socket || !this.running || this.replaced) return;
+    if (!socket || !this.running || this.replaced || this.removed) return;
     if (this.joinRetry) clearTimeout(this.joinRetry);
     this.joinRetry = null;
     this.joining = true;
     this.buffered = [];
     try {
       const snapshot = await emitWithAck(socket, 'office:join', { officeId: this.officeId });
-      if (socket !== this.socket || !this.running) return;
+      if (socket !== this.socket || !this.running || this.removed) return;
       this.applySnapshot(snapshot);
     } catch (error) {
-      if (socket !== this.socket || !this.running) return;
+      if (socket !== this.socket || !this.running || this.removed) return;
       this.joining = false;
       const apiError =
         error instanceof ApiError ? error : new ApiError(0, 'INTERNAL', String(error));
@@ -241,7 +248,9 @@ export class OfficeSessionStore {
     if (event === 'session:replaced') {
       this.replaced = true;
       this.setState({ status: 'replaced' });
-    } else if (event !== 'chat:message') {
+    } else if (event === 'office:removed') {
+      this.endMembership();
+    } else if (event !== 'chat:message' && !this.removed) {
       if (this.joining || !this.state.snapshot) this.buffered.push({ event, payload });
       else this.applyEvent(event, payload);
     }
@@ -252,6 +261,19 @@ export class OfficeSessionStore {
         console.error(`[office] erro no handler de ${event}`, error);
       }
     }
+  }
+
+  /**
+   * A pessoa foi removida do escritório: a sessão termina em `error`, sem nada do escritório no
+   * estado (o jogo, a conversa e o chat param), e o socket é desligado para não voltar sozinho.
+   */
+  private endMembership(): void {
+    this.removed = true;
+    this.joining = false;
+    this.buffered = [];
+    this.zoneOf = null;
+    this.setState({ ...INITIAL, status: 'error', error: noLongerMember() });
+    this.socket?.disconnect();
   }
 
   private applyEvent(event: StateEvent, raw: unknown): void {
@@ -277,8 +299,8 @@ export class OfficeSessionStore {
         break;
       }
       case 'player:updated': {
-        const { userId, displayName, avatar } = raw as Payload<'player:updated'>;
-        this.patchPlayer(userId, { displayName, avatar });
+        const { userId, displayName, avatar, role } = raw as Payload<'player:updated'>;
+        this.patchPlayer(userId, { displayName, avatar, role });
         break;
       }
       case 'player:media': {
@@ -301,7 +323,8 @@ export class OfficeSessionStore {
 
   private applyMap(mapVersion: number, map: OfficeMapData): void {
     const snapshot = this.state.snapshot;
-    if (!snapshot) return;
+    // Dois mapas salvos em seguida podem chegar fora de ordem: a versão só cresce.
+    if (!snapshot || mapVersion <= snapshot.mapVersion) return;
     this.zoneOf = createZoneLookup(map);
     this.setState({ snapshot: { ...snapshot, mapVersion, map } });
     this.updateSelfZone();
