@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { test as base, expect, type Browser } from '@playwright/test';
-import { DEFAULT_AVATAR, type AuthResponse, type ClothColorId, type OfficeDto } from '@vo/shared';
-import pg from 'pg';
-import { API_ENV, API_URL } from './env';
+import {
+  DEFAULT_AVATAR,
+  type AuthResponse,
+  type ClothColorId,
+  type InviteDto,
+  type OfficeDto,
+} from '@vo/shared';
+import { API_URL } from './env';
 import { BESIDE_SPAWN, OfficeScreen } from './office-screen';
 
 export const PASSWORD = 'senha-do-e2e';
@@ -36,18 +41,24 @@ async function newPerson(browser: Browser, displayName: string, shirt: ClothColo
   return { context, user, office: office!, screen };
 }
 
-/** Ainda não há convite (Fase 4): o segundo membro entra direto no banco. */
-async function addMember(officeId: string, userId: string): Promise<void> {
-  const client = new pg.Client({ connectionString: API_ENV.DATABASE_URL });
-  await client.connect();
-  try {
-    await client.query('INSERT INTO "OfficeMember" ("officeId", "userId") VALUES ($1, $2)', [
-      officeId,
-      userId,
-    ]);
-  } finally {
-    await client.end();
-  }
+type Person = Awaited<ReturnType<typeof newPerson>>;
+
+const bearer = ({ screen }: Person) => ({
+  Authorization: `Bearer ${screen.account!.accessToken}`,
+});
+
+/** `guest` aceita um convite de `owner`. */
+async function join(owner: Person, guest: Person): Promise<void> {
+  const invited = await owner.context.request.post(
+    `${API_URL}/api/offices/${owner.office.id}/invites`,
+    { headers: bearer(owner), data: {} },
+  );
+  expect(invited.ok()).toBe(true);
+  const { token } = (await invited.json()) as InviteDto;
+  const accepted = await guest.context.request.post(`${API_URL}/api/invites/${token}/accept`, {
+    headers: bearer(guest),
+  });
+  expect(accepted.ok()).toBe(true);
 }
 
 /**
@@ -60,7 +71,7 @@ export const test = base.extend<{ pair: Pair }>({
       newPerson(browser, 'Ana', 'teal'),
       newPerson(browser, 'Bruno', 'orange'),
     ]);
-    await addMember(ana.office.id, bruno.user.id);
+    await join(ana, bruno);
 
     await Promise.all([ana.screen.page.goto('/offices'), bruno.screen.page.goto('/offices')]);
     await ana.screen.enter(ana.office.name);

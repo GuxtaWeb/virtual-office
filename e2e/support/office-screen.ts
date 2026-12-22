@@ -160,7 +160,9 @@ export class OfficeScreen {
         : await this.page.evaluate(
             ([x, y]) => {
               // HUD, chat, barra de voz e vídeo, reunião: tudo o que cobre o mapa tem nome.
-              const panel = document.elementFromPoint(x!, y!)?.closest('[aria-label], header');
+              const top = document.elementFromPoint(x!, y!);
+              if (top instanceof HTMLCanvasElement) return null;
+              const panel = top?.closest('[aria-label], header');
               return panel && `atrás de "${panel.getAttribute('aria-label') ?? 'HUD'}"`;
             },
             [x, y],
@@ -193,6 +195,33 @@ export class OfficeScreen {
       },
       { base64: png.toString('base64'), min, max },
     );
+  }
+
+  // ---------------------------------------------------------------- editor de mapa
+
+  /** Abre o editor, que começa em 1x com o próprio tile no meio. */
+  async openEditor(): Promise<Locator> {
+    await this.page.getByRole('button', { name: 'Editar mapa' }).click();
+    this.zoom = 1;
+    const editor = this.page.getByRole('region', { name: 'Editor de mapa' });
+    await expect(editor.locator('canvas')).toBeVisible();
+    return editor;
+  }
+
+  /** No editor, clica num tile com a ferramenta escolhida. */
+  async paint(tile: TilePos): Promise<void> {
+    const { x, y } = await this.feetOf(tile);
+    await this.page.mouse.click(x, y);
+  }
+
+  /** Salva o mapa e volta ao jogo, que abre em 2x. */
+  async saveMap(editor: Locator): Promise<void> {
+    const save = editor.getByRole('button', { name: 'Salvar' });
+    await save.click();
+    await expect(save).toBeDisabled(); // salvo: não há mais mudança
+    await editor.getByRole('button', { name: 'Fechar', exact: true }).click();
+    this.zoom = 2;
+    await this.expectToSee(this);
   }
 
   // ---------------------------------------------------------------- chat
