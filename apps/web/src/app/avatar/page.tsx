@@ -1,23 +1,19 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AvatarEditor } from '@/features/avatar-editor';
 
 export const metadata: Metadata = { title: 'Seu avatar' };
 
-/**
- * STUB do Coordenador. Dono: Avatares (F2-AV-02). Editor com abas Corpo,
- * Cabelo, Camisa, Calça, Sapatos e Acessórios, preview girando e "Salvar"
- * via `PUT /me/avatar`. A lógica fica em `features/avatar-editor`.
- */
 export default function AvatarPage() {
   return (
-    <main className="mx-auto grid min-h-dvh max-w-3xl place-items-center p-6 text-center">
-      <div className="space-y-3">
+    <main className="mx-auto min-h-dvh max-w-4xl space-y-6 p-6">
+      <header className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-2xl font-semibold">Seu avatar</h1>
-        <p className="text-ink-300">O editor de avatar chega na Fase 2.</p>
         <Link href="/offices" className="text-sm text-lagoon-300 hover:text-lagoon-200">
           Voltar aos escritórios
         </Link>
-      </div>
+      </header>
+      <AvatarEditor />
     </main>
   );
 }
