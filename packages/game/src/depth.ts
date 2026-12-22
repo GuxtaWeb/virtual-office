@@ -22,6 +22,11 @@ export function objectDepth(front: Point): number {
   return isoDepth(front) * 10;
 }
 
+/** Encosto e braço de assento no tile `t`: à frente de quem está sentado nele. */
+export function frontDepth(t: Point): number {
+  return isoDepth(t) * 10 + 7;
+}
+
 /** Avatar na posição contínua `p`: no mesmo tile, fica à frente do móvel (ex.: sentado). */
 export function playerDepth(p: Point): number {
   return isoDepth(p) * 10 + 5;
