@@ -1,0 +1,16 @@
+# Nada de segredos, do que é gerado nem do que a imagem não usa.
+**/.env
+**/.env.*
+.git
+.claude
+.github
+docs
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/src/generated
+**/*.tsbuildinfo
+**/test-results
+**/playwright-report
+**/coverage

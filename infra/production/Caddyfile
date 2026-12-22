@@ -1,0 +1,30 @@
+# Um endereço só: a web, a API, o tempo real e a sinalização do LiveKit. O certificado é automático.
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		# O convite vai no endereço da página: nenhum outro site o recebe.
+		Referrer-Policy same-origin
+		# Ninguém põe o escritório dentro de outra página.
+		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
+		-Server
+	}
+
+	@api path /api/* /socket.io/*
+	handle @api {
+		reverse_proxy api:4000
+	}
+
+	# Só a sinalização. A API de administração do LiveKit (/twirp) fica na rede interna.
+	@livekit path /rtc /rtc/*
+	handle @livekit {
+		reverse_proxy livekit:7880
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

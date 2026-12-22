@@ -1,0 +1,56 @@
+# Publicação
+
+Tudo roda num servidor Linux com Docker, atrás de um endereço só, em HTTPS. Sem HTTPS o navegador não libera microfone, câmera nem tela.
+
+```
+navegador ── https/wss :443 ──> Caddy ──> web (Next.js)
+                                  ├─ /api, /socket.io ──> API ──> Postgres, Redis
+                                  └─ /rtc ──> LiveKit (sinalização)
+navegador ── voz e vídeo :7882/udp ou :7881/tcp ──> LiveKit
+```
+
+Os arquivos ficam em `infra/production`. O Postgres, o Redis e a API de administração do LiveKit só existem na rede interna do Docker.
+
+## Antes
+
+- **Servidor:** Linux com Docker e o plugin Compose, IP público fixo e disco para o banco. Compilar as imagens pede uns 4 GB de memória. O que mais pesa no uso é o vídeo: o LiveKit reenvia cada câmera e cada tela para todos da sala, então confira a banda de saída.
+- **Domínio:** um registro `A` apontando para o IP do servidor.
+- **Firewall:** libere 80/tcp, 443/tcp, 443/udp, 7881/tcp e 7882/udp.
+
+## Publicar
+
+Na raiz do repositório, no servidor:
+
+```sh
+node scripts/production-env.mjs escritorio.exemplo 203.0.113.7
+docker compose --env-file .env.production -f infra/production/compose.yml up -d --build
+```
+
+O primeiro comando cria o `.env.production`, com segredos aleatórios (sem Node no servidor, rode-o em outra máquina e copie o arquivo). Guarde uma cópia em lugar seguro: sem a senha do Postgres, a API não abre o banco que já existe. O segundo compila as imagens, aplica as migrations e sobe tudo. O certificado sai sozinho no primeiro acesso.
+
+Confira: `https://<domínio>/api/health` responde `{"status":"ok",...}`. Depois, entre com duas contas em dois computadores e teste a voz: é ela que depende das portas 7881 e 7882.
+
+O banco começa vazio. Não rode o seed em produção: as contas de demonstração têm a senha publicada no repositório.
+
+## Atualizar
+
+`git pull` e o mesmo `up -d --build`. As migrations rodam antes de a API nova subir. Quem está no escritório cai por alguns segundos e volta sozinho.
+
+Mudou o domínio? Troque `DOMAIN` no `.env.production` e recompile: o endereço fica embutido na web.
+
+## Backup
+
+```sh
+docker compose --env-file .env.production -f infra/production/compose.yml exec -T postgres pg_dump -U vo -Fc virtual_office > backup.dump
+```
+
+Agende e leve o arquivo para fora do servidor. Para voltar, com a API parada: `pg_restore -U vo -d virtual_office --clean --if-exists` pelo mesmo `exec -T postgres`, com o arquivo na entrada.
+
+## Limites conhecidos
+
+- Uma rede que só deixa sair pela porta 443 usa o escritório, mas fica sem voz e vídeo. Para esses casos falta um TURN em TLS, com domínio próprio.
+- Um servidor só: enquanto ele reinicia, o escritório fica fora do ar.
+
+## Testar na própria máquina
+
+`node scripts/production-env.mjs localhost 127.0.0.1` e o mesmo `up`. O Caddy usa um certificado próprio, e o navegador vai avisar. As portas 7881 e 7882 são as mesmas do LiveKit de desenvolvimento: antes, `npm run services:down`.

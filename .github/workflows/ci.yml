@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Tipos, lint e testes unitários
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  services:
+    name: Integração e E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: cp .env.example .env
+      - run: npm run services:up
+      - run: npm run build
+      - run: npm run db:migrate
+      - run: npm run test:integration
+      - run: npx --workspace @vo/e2e playwright install --with-deps chromium
+      - run: npm run e2e
+        env:
+          E2E_WITH_API: '1'
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: playwright
+          path: e2e/test-results
+          retention-days: 7
+
+  images:
+    name: Imagens de produção
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: node scripts/production-env.mjs localhost 127.0.0.1
+      - run: docker compose --env-file .env.production -f infra/production/compose.yml build

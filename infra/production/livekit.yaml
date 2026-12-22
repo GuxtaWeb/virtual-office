@@ -1,0 +1,9 @@
+# LiveKit em produção. A chave vem de LIVEKIT_KEYS e o IP público, de --node-ip (compose.yml).
+port: 7880
+rtc:
+  # Mídia por UDP; quem está numa rede que só deixa passar TCP usa a 7881.
+  udp_port: 7882
+  tcp_port: 7881
+  use_external_ip: false
+logging:
+  level: info
