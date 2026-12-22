@@ -198,7 +198,8 @@ describe('Membros', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(calls(fetchMock, 'DELETE')).toHaveLength(1);
-    expect(document.activeElement).not.toBe(document.body);
+    // O foco volta num efeito, logo depois de o diálogo sair da tela.
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
   });
 
   it('sem rede, o erro fica no diálogo, para tentar de novo', async () => {
@@ -371,7 +372,8 @@ describe('Convites', () => {
     expect(await screen.findByText('Revogado')).toBeTruthy();
     expect(screen.queryByLabelText('Link do convite')).toBeNull();
     expect(calls(fetchMock, 'DELETE')).toHaveLength(1);
-    expect(document.activeElement).not.toBe(document.body);
+    // O foco volta num efeito, logo depois de o diálogo sair da tela.
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
   });
 
   it('administrador rebaixado tenta convidar: explica e a parte de convites some', async () => {
