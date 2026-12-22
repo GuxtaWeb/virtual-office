@@ -75,7 +75,9 @@ function ChatDock() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={total ? `Abrir chat (${total} não lidas)` : 'Abrir chat'}
+        aria-label={
+          total ? `Abrir chat (${total} ${total === 1 ? 'não lida' : 'não lidas'})` : 'Abrir chat'
+        }
         className="pointer-events-auto absolute right-3 bottom-3 rounded-full bg-ink-900/95 px-4 py-2.5 text-sm font-semibold text-ink-100 ring-1 ring-ink-700 hover:bg-ink-800"
       >
         Chat

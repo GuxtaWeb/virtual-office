@@ -311,8 +311,10 @@ describe('ChatPanel', () => {
     expect(screen.queryByRole('tab')).toBeNull();
     h.push(message({ text: 'enquanto fechado' }));
 
-    const open = screen.getByRole('button', { name: /Abrir chat/ });
+    const open = screen.getByRole('button', { name: 'Abrir chat (1 não lida)' });
     expect(within(open).getByText('1')).toBeTruthy();
+    h.push(message({ text: 'e mais uma' }));
+    expect(open.getAttribute('aria-label')).toBe('Abrir chat (2 não lidas)');
     fireEvent.click(open);
     expect(within(log()).getByText('enquanto fechado')).toBeTruthy();
     expect(within(tab(/Geral/)).queryByText('1')).toBeNull();
