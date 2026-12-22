@@ -4,7 +4,7 @@ Um escritório virtual multiplayer em pixel art isométrica. Cada pessoa tem um 
 
 Feito para equipes, com até 50 pessoas ao mesmo tempo em cada escritório. Roda no navegador: Chrome e Edge no desktop, com Firefox como secundário.
 
-## O que o MVP vai ter
+## O que o MVP tem
 
 - Conta com e-mail e senha. Quem se cadastra ganha um escritório pessoal e pode convidar outras pessoas por link.
 - Avatar em pixel art, montado num editor com abas para corpo, cabelo, camisa, calça, sapatos e acessórios.
@@ -17,7 +17,7 @@ Feito para equipes, com até 50 pessoas ao mesmo tempo em cada escritório. Roda
 
 ## Estado
 
-Fases 1 a 4 prontas: já dá para criar a conta, montar o avatar, entrar no escritório com outras pessoas, andar, conversar por voz com quem está perto, fazer reunião com câmera e tela numa sala privada, trancar a sala, escrever no chat, editar o mapa, convidar por link e cuidar de quem é do escritório, com tudo salvo no banco. Faltam a revisão final (Fase 5) e a publicação (Fase 6). O andamento de cada tarefa está em [`docs/TASKS.md`](docs/TASKS.md).
+O MVP está pronto: dá para criar a conta, montar o avatar, entrar no escritório com outras pessoas, andar, conversar por voz com quem está perto, fazer reunião com câmera e tela numa sala privada, trancar a sala, escrever no chat, editar o mapa, convidar por link e cuidar de quem é do escritório, com tudo salvo no banco. Falta publicar, o que depende de um servidor e de um domínio: o passo a passo está em [`docs/DEPLOY.md`](docs/DEPLOY.md), e a pilha de produção já rodou inteira, em HTTPS, numa máquina de desenvolvimento. O andamento de cada tarefa e o que ainda não foi provado estão em [`docs/TASKS.md`](docs/TASKS.md).
 
 ## Stack
 
@@ -73,6 +73,7 @@ Sozinho, `npm run e2e` roda só os testes rápidos. Para rodar também os fluxos
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | componentes, pacotes, portas, fluxos, donos e decisões técnicas |
 | [`docs/API.md`](docs/API.md)                   | a API REST                                                      |
 | [`docs/EVENTS.md`](docs/EVENTS.md)             | os eventos em tempo real (Socket.IO)                            |
+| [`docs/DEPLOY.md`](docs/DEPLOY.md)             | publicar num servidor, atualizar e fazer backup                 |
 | [`docs/TASKS.md`](docs/TASKS.md)               | o registro de tarefas                                           |
 | [`CLAUDE.md`](CLAUDE.md)                       | o guia para os agentes que desenvolvem o projeto                |
 

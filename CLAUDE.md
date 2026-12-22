@@ -17,7 +17,7 @@ Escritório virtual multiplayer em pixel art isométrica, com voz por proximidad
 | `npm install`                                   | instala tudo (Node 26, npm 11)                                                                                                   |
 | `npm run services:up` / `npm run services:down` | sobe e derruba Postgres, Redis e LiveKit (Docker)                                                                                |
 | `npm run db:migrate`                            | aplica as migrations (`prisma migrate deploy`)                                                                                   |
-| `npm run db:seed`                               | cria os usuários e o escritório de demonstração (idempotente)                                                                    |
+| `npm run db:seed`                               | compila o `@vo/db` e cria os usuários e o escritório de demonstração (idempotente)                                               |
 | `npm run dev`                                   | web em http://localhost:3000 e API em http://localhost:4000                                                                      |
 | `npm run build`                                 | build de todos os pacotes (Turborepo)                                                                                            |
 | `npm test`                                      | testes unitários, sem Docker                                                                                                     |
@@ -38,7 +38,7 @@ Num workspace: `npm run <script> -w <pacote>`, por exemplo `npm test -w @vo/shar
 | `@vo/game`, `@vo/avatar` | `typecheck`, `test` (sem build: o Next transpila a fonte)                         |
 | `@vo/e2e`                | `e2e`, `typecheck`                                                                |
 
-`E2E_WITH_API=1` roda também os fluxos de `e2e/tests/flows`, com API, Postgres e Redis reais. Antes, só `npm run services:up`: o Playwright compila e sobe uma web e uma API de produção só dele (portas 3100 e 4100) e recria o banco `virtual_office_e2e` a cada rodada, então pode rodar com o `npm run dev` aberto. No PowerShell: `$env:E2E_WITH_API = '1'; npm run e2e`.
+`E2E_WITH_API=1` roda também os fluxos de `e2e/tests/flows`, com API, Postgres e Redis reais. Antes, só `npm run services:up`: o Playwright compila e sobe uma web e uma API de produção só dele (portas 3100 e 4100) e recria o banco `virtual_office_e2e` a cada rodada, então pode rodar com o `npm run dev` aberto. No PowerShell: `$env:E2E_WITH_API = '1'; npm run e2e`. Com `E2E_URL=https://localhost`, os fluxos rodam contra a pilha de produção já no ar (`docs/DEPLOY.md`).
 
 ## Estrutura
 

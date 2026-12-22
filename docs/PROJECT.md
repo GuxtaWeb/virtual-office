@@ -207,4 +207,4 @@ Cada cadastro cria um escritório pessoal com o mapa-modelo padrão. Assim, o lo
 
 - ~~Ambiente local sem Docker~~ — resolvido: o usuário instala o Docker Desktop.
 - ~~Repositório dentro do OneDrive~~ — resolvido: o repositório vai para `C:\dev\virtual-office`.
-- **Alvo de deploy (Fase 6):** provedor, domínio e servidor LiveKit (próprio ou LiveKit Cloud). Fica para o início da Fase 6.
+- **Alvo de deploy (Fase 6):** servidor e domínio, que o usuário escolhe. O resto está decidido: um servidor só, com Docker Compose e LiveKit próprio (`docs/DEPLOY.md`).
