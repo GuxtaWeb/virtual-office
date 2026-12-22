@@ -412,6 +412,25 @@ describe('sair com mudanças por salvar', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('Fechar durante o envio: sai sozinho quando salva; se não salvou, a pergunta fica', async () => {
+    const { onClose } = await openEditor();
+    let answer!: { save(value: { mapVersion: number }): void; fail(error: Error): void };
+    apiMock.mockImplementation(() => new Promise((save, fail) => (answer = { save, fail })));
+    erectWall();
+    click('Salvar');
+    click('Fechar');
+    await act(async () => answer.fail(new ApiError(500, 'INTERNAL', 'Erro no servidor.')));
+    expect(onClose).not.toHaveBeenCalled();
+    screen.getByRole('alertdialog', { name: 'Sair sem salvar?' });
+    click('Continuar editando');
+
+    click('Salvar');
+    click('Fechar');
+    await act(async () => answer.save({ mapVersion: 4 }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('recarregar ou fechar a aba: o navegador pergunta, e só com mudanças', async () => {
     await openEditor();
     const leave = () => {

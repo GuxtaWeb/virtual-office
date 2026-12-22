@@ -204,7 +204,7 @@ export class OfficeScreen {
     await this.page.getByRole('button', { name: 'Editar mapa' }).click();
     this.zoom = 1;
     const editor = this.page.getByRole('region', { name: 'Editor de mapa' });
-    await expect(editor.locator('canvas')).toBeVisible();
+    await expect(editor.getByRole('button', { name: 'Aproximar' })).toBeEnabled(); // já desenhou
     return editor;
   }
 
@@ -216,10 +216,10 @@ export class OfficeScreen {
 
   /** Salva o mapa e volta ao jogo, que abre em 2x. */
   async saveMap(editor: Locator): Promise<void> {
-    const save = editor.getByRole('button', { name: 'Salvar' });
-    await save.click();
-    await expect(save).toBeDisabled(); // salvo: não há mais mudança
+    await editor.getByRole('button', { name: 'Salvar' }).click();
+    await expect(editor.getByText('Tudo salvo')).toBeVisible();
     await editor.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(editor).toHaveCount(0);
     this.zoom = 2;
     await this.expectToSee(this);
   }

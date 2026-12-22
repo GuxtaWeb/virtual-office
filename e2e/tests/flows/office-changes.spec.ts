@@ -83,7 +83,7 @@ test('a sala privada apagada no meio da conversa vira área aberta, e os dois se
   await bruno.press('Ligar microfone');
   await bruno.walkTo(BY_THE_DOOR);
   await bruno.expectZone(BOREAL);
-  await ana.walkTo({ x: 28, y: 9 });
+  await ana.walkTo({ x: 24, y: 8 });
   await ana.expectZone(BOREAL);
   await ana.expectToHear(bruno, 1);
   const meeting = bruno.page.getByRole('region', { name: `Reunião em ${BOREAL}` });
@@ -97,7 +97,7 @@ test('a sala privada apagada no meio da conversa vira área aberta, e os dois se
 
   await expect(meeting).toBeHidden();
   await expect(ana.page.getByText(BOREAL)).toHaveCount(0);
-  await ana.expectToHear(bruno, 0.51); // agora a distância conta: 4,47 tiles
+  await ana.expectToHear(bruno, 0.8); // agora a distância conta: 3 tiles
 });
 
 test('quem é removido sai na hora e não volta', async ({ pair: { officeId, ana, bruno } }) => {
@@ -108,9 +108,8 @@ test('quem é removido sai na hora e não volta', async ({ pair: { officeId, ana
   await people.getByRole('button', { name: 'Remover Bruno' }).click();
   await people.getByRole('dialog').getByRole('button', { name: 'Remover', exact: true }).click();
 
-  await expect(bruno.page.getByRole('alert')).toContainText(
-    'Você não faz mais parte deste escritório.',
-  );
+  const notice = 'Você não faz mais parte deste escritório.';
+  await expect(bruno.page.getByRole('alert').filter({ hasText: notice })).toBeVisible();
   await ana.page.bringToFront();
   await ana.expectNotToSee(bruno);
   await ana.expectNotToReceive(bruno);

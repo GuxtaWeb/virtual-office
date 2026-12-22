@@ -62,9 +62,18 @@ export function useLeaveGuard(active: boolean, scope: RefObject<HTMLElement | nu
     return () => controller.abort();
   }, [active, scope]);
 
+  // Terminou de salvar com a pergunta na tela: não há mais o que perder, e a pessoa quer sair.
+  useEffect(() => {
+    if (active || !leave) return;
+    queueMicrotask(() => {
+      setLeave(null);
+      leave();
+    });
+  }, [active, leave]);
+
   return {
     /** Há uma saída esperando a resposta da pessoa. */
-    asking: leave !== null,
+    asking: active && leave !== null,
     /** Faz `go` agora ou, com mudanças por salvar, depois de confirmar. */
     request(go: () => void) {
       if (active) setLeave(() => go);
