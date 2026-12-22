@@ -91,7 +91,7 @@ Usar o app de verdade, com duas pessoas, mostrou problemas que os testes de cada
 | 5    | A paginação do chat usa só `createdAt`: mensagens do mesmo milissegundo na virada da página podem ficar de fora                      |
 | 5    | Sair da conta numa aba não avisa as outras: elas só caem quando o access token vence (até 15 min)                                    |
 | 5    | A varredura de 1 s consulta o Postgres por escritório com sala trancada                                                              |
-| 6    | `trust proxy`, cookie `Secure` e segredos de produção                                                                                |
+| 6    | Imagens de produção, HTTPS na frente e CI. As proteções da API (cookie `Secure`, `TRUST_PROXY`, segredos de produção) estão prontas  |
 
 ## Pedidos de mudança de contrato
 

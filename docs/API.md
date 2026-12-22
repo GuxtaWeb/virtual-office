@@ -29,6 +29,7 @@ Atributos do cookie `vo_refresh`:
 | ---------- | -------------------------------------------------------------- |
 | `HttpOnly` | sim                                                            |
 | `SameSite` | `Lax`                                                          |
+| `Secure`   | só com a web em https (`WEB_ORIGIN`): em produção, sempre      |
 | `Path`     | `/api/auth` (o navegador só envia o cookie para `/api/auth/*`) |
 | `Max-Age`  | `REFRESH_TOKEN_TTL_DAYS` = 30 dias (2 592 000 s)               |
 
@@ -180,7 +181,7 @@ Além dos erros da tabela, valem para todas as rotas:
 - `open`: precisa estar no escritório agora (senão 409 `NOT_IN_OFFICE`), para ninguém ouvir sem aparecer. `zone`: precisa estar na zona agora (zona inexistente ou de fora dela → 409 `NOT_IN_ZONE`), e a zona precisa ser `PRIVATE` (zona `OPEN` não tem sala própria → 403 `FORBIDDEN`, como no `zone:lock`). A tranca de sala não é checada aqui: desde a Fase 2 ela é garantida pelo movimento, porque ninguém de fora entra numa sala trancada (`docs/EVENTS.md` §5).
 - O token vale 60 s, só para aquela sala, com `identity` igual ao `userId`. Publica microfone e câmera e, em sala privada, também a tela. O LiveKit recusa o resto.
 - **Quem sai do lugar é tirado da sala do LiveKit** pela API, em cerca de 2 s. Quem insiste com o token antigo faz a sala trocar de nome: os outros pedem outro token e voltam em menos de 1 s, e o antigo não serve mais. O cliente trata toda desconexão que não pediu do mesmo jeito: pede um token novo.
-- Resposta (`Cache-Control: no-store`): `url` (o `LIVEKIT_URL`; a web não tem outra configuração do endereço), `token` (JWT do LiveKit assinado com `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET` pelo `livekit-server-sdk`) e `roomName` (o nome no LiveKit, com o prefixo do ambiente).
+- Resposta (`Cache-Control: no-store`): `url` (o `LIVEKIT_URL`; a web não tem outra configuração do endereço, e a API pode usar outro, `LIVEKIT_INTERNAL_URL`), `token` (JWT do LiveKit assinado com `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET` pelo `livekit-server-sdk`) e `roomName` (o nome no LiveKit, com o prefixo do ambiente).
 
 **Saúde (F1-05)**
 
@@ -403,5 +404,5 @@ Decisões que o plano não fecha. O Coordenador resolve e atualiza este arquivo;
 1. **`room.type: 'zone'` com zona `OPEN` (resolvido).** 403 `FORBIDDEN`: zonas `OPEN` não têm sala LiveKit própria (PROJECT §7.7).
 2. **Nome alterado em `PATCH /me` (resolvido).** Quando o `displayName` muda, a API publica `user.profile-updated`, como no `PUT /me/avatar`, e o Multiplayer emite `player:updated`. Nome igual ao atual não grava nem publica.
 3. **`ZONE_LOCKED` (resolvido).** O `player:move` devolve esse código quando o destino fica dentro de uma sala trancada (docs/EVENTS.md).
-4. **Cookie `Secure` em produção.** Em HTTPS o `vo_refresh` também deve ser `Secure`. Fica para a Fase 6. Na mesma fase: atrás de um proxy reverso, a API precisa de `trust proxy`; sem ele, o `req.ip` é o do proxy e o limite de login (por IP + e-mail) passa a valer só por e-mail.
+4. **Cookie `Secure` e proxy em produção (resolvido).** Com `WEB_ORIGIN` em https, o `vo_refresh` também é `Secure`. Atrás de um proxy reverso, `TRUST_PROXY=1` faz o limite de login contar pelo IP que o proxy viu; sem proxy na frente, o cabeçalho `X-Forwarded-For` é ignorado, porque viria do próprio cliente. Em produção a API não sobe com os segredos do `.env.example` nem com a web em http.
 5. **Rotas da Fase 4 (resolvido).** `PUT /offices/:id/map` fica no módulo `maps`, do Editor de mapas; as rotas de convite, no módulo `invites`, da Administração (`docs/ARCHITECTURE.md` §8).

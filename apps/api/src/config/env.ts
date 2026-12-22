@@ -19,8 +19,12 @@ function urlVar(protocol: RegExp, example: string) {
 const textVar = () => z.string(messages('precisa ser texto')).min(1, MISSING);
 
 const PORT_MESSAGE = 'precisa ser uma porta entre 1 e 65535';
+const PROXY_MESSAGE = 'precisa ser um número de proxies, de 0 a 10';
 
-export const envSchema = z.object({
+/** O que vem no `.env.example`: está publicado no repositório, então em produção não protege nada. */
+const PUBLISHED_VALUE = /change-me|^devkey$/;
+
+const variables = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'], { error: 'use development, test ou production' })
     .default('development'),
@@ -39,7 +43,20 @@ export const envSchema = z.object({
   WEB_ORIGIN: urlVar(/^https?$/, 'http://localhost:3000').transform(
     (value) => new URL(value).origin,
   ),
+  /**
+   * Quantos proxies há na frente da API (em produção, 1: o que termina o HTTPS). É deles que vem o
+   * IP de quem chama, que o limite de login conta. Sem proxy, 0: o cabeçalho viria do cliente.
+   */
+  TRUST_PROXY: z.coerce
+    .number({ error: PROXY_MESSAGE })
+    .int(PROXY_MESSAGE)
+    .min(0, PROXY_MESSAGE)
+    .max(10, PROXY_MESSAGE)
+    .default(0),
+  /** Endereço do LiveKit para o navegador; vai na resposta de `POST /media/token`. */
   LIVEKIT_URL: urlVar(/^(wss?|https?)$/, 'ws://localhost:7880'),
+  /** Endereço do LiveKit para a API, se ela chegar a ele por outro caminho (rede interna). */
+  LIVEKIT_INTERNAL_URL: urlVar(/^(wss?|https?)$/, 'http://livekit:7880').optional(),
   LIVEKIT_API_KEY: textVar(),
   LIVEKIT_API_SECRET: textVar(),
   /**
@@ -52,6 +69,27 @@ export const envSchema = z.object({
     .or(z.literal(''))
     .default(''),
 });
+
+export const envSchema = variables
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== 'production') return;
+    const refuse = (key: keyof typeof env, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [key], message });
+
+    for (const key of ['JWT_SECRET', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'] as const) {
+      if (PUBLISHED_VALUE.test(env[key])) {
+        refuse(key, 'é a de desenvolvimento, publicada no repositório: gere outra');
+      }
+    }
+    const web = new URL(env.WEB_ORIGIN);
+    if (web.protocol !== 'https:' && web.hostname !== 'localhost') {
+      refuse('WEB_ORIGIN', 'precisa ser https: sem ele não há microfone nem câmera no navegador');
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    LIVEKIT_INTERNAL_URL: env.LIVEKIT_INTERNAL_URL ?? env.LIVEKIT_URL,
+  }));
 
 export type Env = Readonly<z.output<typeof envSchema>>;
 

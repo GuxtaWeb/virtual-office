@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from './env.js';
 
@@ -100,5 +102,64 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...validSource, LIVEKIT_ROOM_PREFIX: 'e2e' })).toThrow(
       /LIVEKIT_ROOM_PREFIX/,
     );
+  });
+
+  it('LIVEKIT_INTERNAL_URL é por onde a API fala com o LiveKit; sem ela, o endereço público', () => {
+    expect(loadEnv(validSource).LIVEKIT_INTERNAL_URL).toBe('ws://localhost:7880');
+    const env = loadEnv({
+      ...validSource,
+      LIVEKIT_URL: 'wss://escritorio.exemplo',
+      LIVEKIT_INTERNAL_URL: 'http://livekit:7880',
+    });
+    expect(env.LIVEKIT_URL).toBe('wss://escritorio.exemplo');
+    expect(env.LIVEKIT_INTERNAL_URL).toBe('http://livekit:7880');
+  });
+
+  it('TRUST_PROXY é quantos proxies há na frente da API; sem ela, nenhum', () => {
+    expect(loadEnv(validSource).TRUST_PROXY).toBe(0);
+    expect(loadEnv({ ...validSource, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+    for (const TRUST_PROXY of ['true', '-1', '1.5']) {
+      expect(errorMessage(() => loadEnv({ ...validSource, TRUST_PROXY }))).toContain('TRUST_PROXY');
+    }
+  });
+});
+
+describe('loadEnv em produção', () => {
+  const production = {
+    ...validSource,
+    NODE_ENV: 'production',
+    JWT_SECRET: 'uGk3v0Y1m8Qd5Zr7Tn2Xc9Lb4Wf6Hs0P',
+    WEB_ORIGIN: 'https://escritorio.exemplo',
+    LIVEKIT_URL: 'wss://escritorio.exemplo',
+    LIVEKIT_API_KEY: 'APIw3Rk9',
+    LIVEKIT_API_SECRET: 'q8Vn1Zt6Bx3Md7Lc0Jh5Rs2Yf4Kp9GwE',
+  };
+
+  it('aceita um ambiente próprio', () => {
+    expect(loadEnv(production).NODE_ENV).toBe('production');
+  });
+
+  it.each(['JWT_SECRET', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'])(
+    'recusa %s do .env.example, que está publicada no repositório',
+    (key) => {
+      const example = parseEnv(
+        readFileSync(new URL('../../../../.env.example', import.meta.url), 'utf8'),
+      );
+      const message = errorMessage(() => loadEnv({ ...production, [key]: example[key] }));
+      expect(message).toContain(`- ${key}: `);
+      expect(message).toContain('desenvolvimento');
+      expect(message).not.toContain(example[key]);
+      // Em desenvolvimento, ela serve.
+      expect(loadEnv({ ...validSource, [key]: example[key] })).toBeTruthy();
+    },
+  );
+
+  it('recusa WEB_ORIGIN sem https: sem ele, o navegador não libera microfone nem câmera', () => {
+    const message = errorMessage(() =>
+      loadEnv({ ...production, WEB_ORIGIN: 'http://escritorio.exemplo' }),
+    );
+    expect(message).toContain('- WEB_ORIGIN: ');
+    expect(message).toContain('https');
+    expect(loadEnv({ ...production, WEB_ORIGIN: 'http://localhost:3000' })).toBeTruthy();
   });
 });
