@@ -25,6 +25,10 @@
       "dependsOn": ["^build"],
       "cache": false
     },
+    "seed": {
+      "dependsOn": ["build"],
+      "cache": false
+    },
     "dev": {
       "dependsOn": ["^build"],
       "persistent": true,
