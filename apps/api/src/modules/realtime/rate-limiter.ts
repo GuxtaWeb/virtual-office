@@ -5,7 +5,7 @@ import { REALTIME_STORE, realtimeKeys } from './realtime.constants.js';
 import type { RealtimeStore } from './realtime-store.js';
 
 /** Escopos de `RATE_LIMITS` aplicados pelo tempo real (por socket, docs/EVENTS.md §11). */
-export type RealtimeRateScope = 'move';
+export type RealtimeRateScope = 'move' | 'state';
 
 /**
  * Limite de taxa em janela fixa no Redis (`ratelimit:{escopo}:{id}`, docs/EVENTS.md §9): a janela

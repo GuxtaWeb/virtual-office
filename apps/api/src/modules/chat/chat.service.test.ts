@@ -8,7 +8,7 @@ import type { ChatRateLimiter } from './chat-rate-limiter.js';
 import { ChatService, type ChatSender } from './chat.service.js';
 
 const OFFICE = 'demo-office';
-const ANA: ChatSender = { socketId: 'sock-ana', userId: 'demo-ana', officeId: OFFICE };
+const ANA: ChatSender = { userId: 'demo-ana', officeId: OFFICE };
 const CREATED_AT = new Date('2026-12-21T15:10:30.000Z');
 
 /** Zona de cada usuário; quem não está no mapa está fora de zona. */
@@ -110,7 +110,7 @@ describe('ChatService.send', () => {
       text: 'oi',
     });
     expect(sent).toEqual([{ to: `office:${OFFICE}`, event: 'chat:message', payload: dto }]);
-    expect(consume).toHaveBeenCalledWith('sock-ana');
+    expect(consume).toHaveBeenCalledWith('demo-ana');
   });
 
   it('HTML é guardado e entregue como veio, sem interpretar', async () => {

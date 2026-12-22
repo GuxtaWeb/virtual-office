@@ -146,7 +146,7 @@ Cada cadastro cria um escritório pessoal com o mapa-modelo padrão. Assim, o lo
 - O servidor é autoritativo. O cliente envia `player:move { to }`. O servidor roda o A\* sobre o mapa e as colisões, rejeita destinos inválidos, salva o estado do caminho no Redis e transmite `player:path { userId, path, startedAt }`. Cada cliente interpola a partir de `startedAt` com a mesma velocidade, então todos veem o mesmo trajeto. _Na implementação, o evento é `player:moved { userId, move }` (com `MoveState`), e o snapshot vem no ack de `office:join`; o catálogo fiel está em `docs/EVENTS.md`._
 - Ao entrar, o servidor envia `office:snapshot` com o mapa, a versão e os jogadores com posições e aparências.
 - Na reconexão, a presença fica numa janela de 30 segundos antes de transmitir `player:left`. O cliente reconecta com backoff e recebe um snapshot novo.
-- Rate limit de movimento e chat por socket.
+- Rate limit de movimento por socket e de chat por pessoa.
 - O catálogo de eventos fica em `packages/shared/src/events.ts` e em `docs/EVENTS.md`. Nenhum evento é emitido fora desse catálogo.
 
 ### 7.6 Chat

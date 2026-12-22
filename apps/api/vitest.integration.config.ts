@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.int.test.ts'],
+    globalSetup: ['src/testing/clear-rate-limits.ts'],
     testTimeout: 20_000,
     hookTimeout: 20_000,
     // Os serviços são compartilhados: um arquivo por vez evita disputa.

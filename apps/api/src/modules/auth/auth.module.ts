@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { OfficesModule } from '../offices/offices.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
-import { LoginRateLimiter } from './login-rate-limiter.js';
+import { AuthRateLimiter } from './auth-rate-limiter.js';
 import { SessionsService } from './sessions.service.js';
 
 /**
@@ -13,6 +13,6 @@ import { SessionsService } from './sessions.service.js';
 @Module({
   imports: [OfficesModule],
   controllers: [AuthController],
-  providers: [AuthService, SessionsService, LoginRateLimiter],
+  providers: [AuthService, SessionsService, AuthRateLimiter],
 })
 export class AuthModule {}

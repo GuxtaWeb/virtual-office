@@ -731,6 +731,33 @@ async function lockAndWait(
   await seen;
 }
 
+describe('eventos que não são movimento nem chat', () => {
+  it(`mais de ${RATE_LIMITS.state.points} em ${RATE_LIMITS.state.windowMs} ms → RATE_LIMITED, somando todos`, async () => {
+    const h = await startHarness();
+    h.clock.freeze();
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const media = { mic: true, camera: false, screen: false };
+    for (let i = 1; i < RATE_LIMITS.state.points; i++) await ok(ana, 'media:state', media);
+
+    for (const [event, payload] of [
+      ['media:state', media],
+      ['zone:lock', { zoneId: 'meeting-a', locked: true }],
+      ['office:join', { officeId: OFFICE }],
+    ] as const) {
+      await expect(ack(ana, event, payload)).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'RATE_LIMITED' },
+      });
+    }
+    // Quem já está dentro continua dentro.
+    await ok(ana, 'player:move', { to: h.map.spawn });
+
+    h.clock.advance(RATE_LIMITS.state.windowMs);
+    await ok(ana, 'media:state', media);
+  });
+});
+
 describe('zone:lock e salas trancadas', () => {
   /** Dentro da Sala Aurora, ao lado da porta (23,4). */
   const INSIDE: TilePos = { x: 24, y: 4 };

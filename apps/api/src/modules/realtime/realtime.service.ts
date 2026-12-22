@@ -146,6 +146,7 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy, BeforeApp
   // ------------------------------------------------------------------ office:join
 
   async join(socket: TypedSocket, { officeId }: OfficeJoinInput): Promise<OfficeSnapshot> {
+    await this.rateLimiter.consume('state', socket.id);
     const { userId } = socket.data.user;
     const role = await this.access.requireRole(officeId, userId);
     const [officeName, profile] = await Promise.all([
@@ -454,6 +455,7 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy, BeforeApp
     { zoneId, locked }: ZoneLockInput,
   ): Promise<{ zoneId: string; locked: boolean }> {
     const officeId = this.requireOffice(socket);
+    await this.rateLimiter.consume('state', socket.id);
     const { userId } = socket.data.user;
     const { map } = await this.maps.getCurrent(officeId);
     const zone = map.zones.find((candidate) => candidate.id === zoneId);
@@ -516,6 +518,7 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy, BeforeApp
 
   async setMediaState(socket: TypedSocket, media: MediaState): Promise<null> {
     const officeId = this.requireOffice(socket);
+    await this.rateLimiter.consume('state', socket.id);
     const { userId } = socket.data.user;
     await this.mutex.run(this.key(officeId, userId), () =>
       this.presence.update(officeId, userId, (current) => {

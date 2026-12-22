@@ -9,6 +9,7 @@ import {
 import { MAP_MAX_SIZE, MAP_MIN_SIZE } from './constants.js';
 import type { Direction, TilePos } from './iso.js';
 import { findNearestTile, type WalkGrid } from './pathfinding.js';
+import { nameSchema } from './schemas/text.js';
 
 export const tilePosSchema = z.object({
   x: z
@@ -45,7 +46,7 @@ export const zoneIdSchema = z
 
 export const zoneDefSchema = z.object({
   id: zoneIdSchema,
-  name: z.string().trim().min(1).max(40),
+  name: nameSchema(1, 40),
   kind: z.enum(ZONE_KINDS),
   /** Índices de tile (`y * width + x`). */
   tiles: z.array(z.int().min(0)).max(MAP_MAX_SIZE * MAP_MAX_SIZE),

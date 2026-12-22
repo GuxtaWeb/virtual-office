@@ -10,14 +10,14 @@ function limiterWith(reply: unknown) {
 }
 
 describe('ChatRateLimiter', () => {
-  it('usa a chave ratelimit:chat:{socketId} com a janela de RATE_LIMITS.chat', async () => {
+  it('usa a chave ratelimit:chat:{userId} com a janela de RATE_LIMITS.chat', async () => {
     const { limiter, evalScript } = limiterWith(1);
-    await limiter.consume('sock-1');
-    expect(chatRateLimitKey('sock-1')).toBe('ratelimit:chat:sock-1');
+    await limiter.consume('user-1');
+    expect(chatRateLimitKey('user-1')).toBe('ratelimit:chat:user-1');
     expect(evalScript).toHaveBeenCalledWith(
       expect.any(String),
       1,
-      'ratelimit:chat:sock-1',
+      'ratelimit:chat:user-1',
       RATE_LIMITS.chat.windowMs,
     );
   });

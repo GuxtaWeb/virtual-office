@@ -17,7 +17,6 @@ import { ChatRateLimiter } from './chat-rate-limiter.js';
 
 /** Quem está enviando, lido do socket. */
 export interface ChatSender {
-  socketId: string;
   userId: string;
   /** `socket.data.officeId`: preenchido pelo `office:join`. */
   officeId: string | null;
@@ -65,7 +64,7 @@ export class ChatService {
 
   /** Valida, persiste, entrega `chat:message` aos destinatários e devolve a mensagem (ack). */
   async send(from: ChatSender, payload: unknown): Promise<ChatMessageDto> {
-    if (!(await this.limiter.consume(from.socketId))) {
+    if (!(await this.limiter.consume(from.userId))) {
       throw new AppException(
         'RATE_LIMITED',
         'Você está enviando mensagens rápido demais. Aguarde um instante.',

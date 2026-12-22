@@ -90,12 +90,12 @@ Todos com ack `Ack<T>`. "Tarefa" é o ID em `docs/TASKS.md`.
 
 | Evento         | Payload (TS)                                                        | `T` (dados do ack)                    | Validação (`clientEventSchemas`)            | Erros previstos no ack                                           | Fase | Tarefa   |
 | -------------- | ------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- | ---- | -------- |
-| `office:join`  | `OfficeJoinInput` = `{ officeId: string }`                          | `OfficeSnapshot`                      | `officeId`: string de 1 a 64                | `NOT_FOUND`, `OFFICE_FULL`                                       | 2    | F2-MP-01 |
+| `office:join`  | `OfficeJoinInput` = `{ officeId: string }`                          | `OfficeSnapshot`                      | `officeId`: string de 1 a 64                | `NOT_FOUND`, `OFFICE_FULL`, `RATE_LIMITED`                       | 2    | F2-MP-01 |
 | `office:leave` | `{}` (`Record<string, never>`)                                      | `null`                                | objeto vazio                                | —                                                                | 2    | F2-MP-01 |
 | `player:move`  | `PlayerMoveInput` = `{ to: TilePos }`                               | `{ move: MoveState }`                 | `to`: `tilePosSchema` (inteiros de 0 a 63)  | `NOT_IN_OFFICE`, `PATH_NOT_FOUND`, `ZONE_LOCKED`, `RATE_LIMITED` | 2    | F2-MP-02 |
 | `chat:send`    | `ChatSendInput`                                                     | `ChatMessageDto`                      | `chatSendInputSchema`                       | `NOT_IN_OFFICE`, `NOT_IN_ZONE`, `NOT_FOUND`, `RATE_LIMITED`      | 2    | F2-CH-01 |
-| `zone:lock`    | `ZoneLockInput` = `{ zoneId: string; locked: boolean }`             | `{ zoneId: string; locked: boolean }` | `zoneId`: `zoneIdSchema`; `locked`: boolean | `NOT_IN_OFFICE`, `NOT_IN_ZONE`, `FORBIDDEN`                      | 2    | F2-MP-02 |
-| `media:state`  | `MediaState` = `{ mic: boolean; camera: boolean; screen: boolean }` | `null`                                | `mediaStateSchema`                          | `NOT_IN_OFFICE`                                                  | 2    | F2-MP-01 |
+| `zone:lock`    | `ZoneLockInput` = `{ zoneId: string; locked: boolean }`             | `{ zoneId: string; locked: boolean }` | `zoneId`: `zoneIdSchema`; `locked`: boolean | `NOT_IN_OFFICE`, `NOT_IN_ZONE`, `FORBIDDEN`, `RATE_LIMITED`      | 2    | F2-MP-02 |
+| `media:state`  | `MediaState` = `{ mic: boolean; camera: boolean; screen: boolean }` | `null`                                | `mediaStateSchema`                          | `NOT_IN_OFFICE`, `RATE_LIMITED`                                  | 2    | F2-MP-01 |
 
 Qualquer evento também pode responder `VALIDATION_FAILED` (payload fora do schema) e `INTERNAL`.
 
@@ -321,7 +321,7 @@ O `RealtimeEmitter` envia para essas salas com `toOffice(officeId)`, `toUser(use
 | `zonelock:{officeId}`     | hash                   | `zoneId` → `userId` de quem trancou                                 | Multiplayer (`ZoneLockService`) | Multiplayer (rotas e `lockedZoneIds` do snapshot) |
 | `ratelimit:{escopo}:{id}` | contador com expiração | ações na janela atual                                               | quem aplica o limite            | quem aplica o limite                              |
 
-- `escopo` é uma chave de `RATE_LIMITS`: `move`, `chat` ou `login`. Em `move` e `chat`, `id` é o id do socket (limite por socket, PROJECT §7.5). Em `login`, `id` combina IP e e-mail (plano da Fase 2).
+- `escopo` é uma chave de `RATE_LIMITS`. Em `move` e `state`, `id` é o id do socket; em `chat`, o id da pessoa. Em `login`, `id` é o resumo de IP + e-mail; em `loginIp` e `register`, o do IP.
 - O adapter do Socket.IO usa canais pub/sub próprios (prefixo padrão `socket.io`), fora deste esquema.
 - O Redis do dev roda sem persistência (`--save ''` e `--appendonly no` no `docker-compose.yml`): presença e trancas somem quando ele reinicia.
 - A tranca é temporária e fica só no Redis, nunca no Postgres (PROJECT §7.2).
@@ -341,11 +341,14 @@ Ponto de integração do plano da Fase 2: `apps/api/src/common/events/domain-eve
 
 Valores de `RATE_LIMITS` (`packages/shared/src/constants.ts`):
 
-| Escopo  | `points` | `windowMs` | Onde                                | Excedeu                 |
-| ------- | -------- | ---------- | ----------------------------------- | ----------------------- |
-| `move`  | 10       | 1 000      | `player:move`, por socket           | ack `RATE_LIMITED`      |
-| `chat`  | 5        | 5 000      | `chat:send`, por socket             | ack `RATE_LIMITED`      |
-| `login` | 5        | 60 000     | `POST /auth/login`, por IP + e-mail | HTTP 429 `RATE_LIMITED` |
+| Escopo     | `points` | `windowMs` | Onde                                                           | Excedeu                 |
+| ---------- | -------- | ---------- | -------------------------------------------------------------- | ----------------------- |
+| `move`     | 10       | 1 000      | `player:move`, por socket                                      | ack `RATE_LIMITED`      |
+| `chat`     | 5        | 5 000      | `chat:send`, por pessoa                                        | ack `RATE_LIMITED`      |
+| `state`    | 20       | 5 000      | `office:join`, `zone:lock` e `media:state` somados, por socket | ack `RATE_LIMITED`      |
+| `login`    | 5        | 60 000     | `POST /auth/login`, por IP + e-mail                            | HTTP 429 `RATE_LIMITED` |
+| `loginIp`  | 60       | 60 000     | `POST /auth/login`, por IP                                     | HTTP 429 `RATE_LIMITED` |
+| `register` | 60       | 600 000    | `POST /auth/register`, por IP                                  | HTTP 429 `RATE_LIMITED` |
 
 ## 12. Pontos resolvidos pelo Coordenador
 
