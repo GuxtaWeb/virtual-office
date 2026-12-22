@@ -44,16 +44,17 @@ flowchart LR
 
 ## 2. Estado atual
 
-| Peça                                                      | Estado                                                   | Tarefa       |
-| --------------------------------------------------------- | -------------------------------------------------------- | ------------ |
-| Monorepo, dependências de todas as fases                  | pronto                                                   | F1-01        |
-| `@vo/shared` (contratos)                                  | pronto, 70 testes                                        | F1-02        |
-| `@vo/db` (schema, migration, seed)                        | pronto; migration aplicada e seed rodado no Docker local | F1-03, F1-04 |
-| Serviços (`docker-compose.yml`, `infra/`, `.env.example`) | pronto                                                   | F1-04        |
-| `apps/api` (infraestrutura comum)                         | em andamento                                             | F1-05        |
-| `apps/web`, `@vo/game`, `@vo/avatar` (esqueletos)         | em andamento                                             | F1-06        |
-| E2E (Playwright)                                          | harness pronto; roda quando a web entrar                 | F1-07        |
-| Documentação e agentes                                    | em andamento                                             | F1-08        |
+| Peça                                                                          | Estado                               | Tarefa                     |
+| ----------------------------------------------------------------------------- | ------------------------------------ | -------------------------- |
+| Monorepo, `@vo/shared` (contratos) e `@vo/db` (schema, migration, seed)       | pronto                               | F1-01 a F1-03              |
+| Serviços (`docker-compose.yml`, `infra/`, `.env.example`)                     | pronto para desenvolvimento e testes | F1-04                      |
+| `apps/api`: autenticação, usuários, escritórios, tempo real e chat            | pronto                               | F1-05, F2-BE, F2-MP, F2-CH |
+| `apps/web`: login, cadastro, escritórios, escritório, chat e editor de avatar | pronto                               | F2-FE, F2-MP, F2-CH, F2-AV |
+| `@vo/game` (motor isométrico) e `@vo/avatar` (compositor)                     | pronto                               | F2-GE-01, F2-AV-01         |
+| E2E (Playwright)                                                              | `@smoke` e fluxos com a API real     | F1-07, F2-QA-01            |
+| Voz, vídeo e tela por LiveKit                                                 | pendente                             | Fase 3                     |
+| Editor de mapas e administração                                               | pendente                             | Fase 4                     |
+| Imagens de produção, CI e deploy                                              | pendente                             | Fase 6                     |
 
 Registro completo: `docs/TASKS.md`.
 

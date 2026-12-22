@@ -17,7 +17,7 @@ Feito para equipes, com até 50 pessoas ao mesmo tempo em cada escritório. Roda
 
 ## Estado
 
-Fase 1 (fundação) em andamento. Os contratos (`@vo/shared`), o banco (`@vo/db`) e os serviços Docker estão prontos; a API e a web ainda estão em construção. O andamento de cada tarefa está em [`docs/TASKS.md`](docs/TASKS.md).
+Fases 1 e 2 prontas: já dá para criar a conta, montar o avatar, entrar no escritório com outras pessoas, andar, trancar uma sala privada e conversar no chat, com tudo salvo no banco. Faltam voz, vídeo e compartilhamento de tela (Fase 3), editor de mapas e administração (Fase 4) e a publicação (Fase 6). O andamento de cada tarefa está em [`docs/TASKS.md`](docs/TASKS.md).
 
 ## Stack
 
