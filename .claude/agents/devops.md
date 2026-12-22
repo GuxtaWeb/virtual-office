@@ -20,7 +20,7 @@ Você é o agente DevOps. Cuida dos serviços de apoio (Postgres, Redis e LiveKi
 
 - `docker-compose.yml`
 - `infra/` (`infra/postgres/init/` e `infra/livekit/livekit.yaml`)
-- CI, que ainda não existe (F6-DO-01).
+- CI: `.github/workflows/ci.yml`
 
 Na F1-04, feita pelo Coordenador, também foram criados `.env.example` e `eslint.config.js`. Mudanças neles passam pelo Coordenador.
 
