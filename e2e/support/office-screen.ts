@@ -15,6 +15,13 @@ export const BESIDE_SPAWN = entryTile(map, [SPAWN]);
 
 type Rgb = readonly [number, number, number];
 
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** O balão de fala é branco; o piso mais claro do escritório não chega a isto. */
 const SPEECH_WHITE: Rgb = [250, 250, 250];
 const WHITE: Rgb = [255, 255, 255];
@@ -89,6 +96,10 @@ export class OfficeScreen {
     const { width, height } = this.page.viewportSize()!;
     await this.page.mouse.move(width / 2, height / 2);
     await this.page.mouse.wheel(0, 120);
+    // O jogo só aplica o zoom num quadro seguinte. Em 2x, o braço do próprio avatar passa de onde
+    // ele cabe em 1x.
+    const arm = { x: width / 2 - 20, y: height / 2 - 10, width: 8, height: 30 };
+    await expect.poll(() => this.countColor(arm, this.shirt), 'zoom de 1x').toBe(0);
     this.zoom = 1;
   }
 
@@ -96,11 +107,9 @@ export class OfficeScreen {
   async sees(other: OfficeScreen, tile: TilePos = other.at): Promise<boolean> {
     const { x, y } = await this.feetOf(tile);
     const z = this.zoom;
-    const hex = Number.parseInt(CLOTH_COLORS[other.shirt].slice(1), 16);
-    const color: Rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
     // Só o tronco: de 15 a 33 px de mundo acima dos pés, sem pegar cabelo nem calça.
     const torso = { x: x - 11 * z, y: y - 33 * z, width: 22 * z, height: 18 * z };
-    return (await this.countPixels(torso, color, color)) >= 25 * z * z;
+    return (await this.countColor(torso, other.shirt)) >= 25 * z * z;
   }
 
   async expectToSee(other: OfficeScreen, tile: TilePos = other.at): Promise<void> {
@@ -144,12 +153,14 @@ export class OfficeScreen {
     return { x, y };
   }
 
+  private countColor(clip: Box, color: ClothColorId): Promise<number> {
+    const hex = Number.parseInt(CLOTH_COLORS[color].slice(1), 16);
+    const rgb: Rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
+    return this.countPixels(clip, rgb, rgb);
+  }
+
   /** Pixels da área com cada canal entre `min` e `max`. */
-  private async countPixels(
-    clip: { x: number; y: number; width: number; height: number },
-    min: Rgb,
-    max: Rgb,
-  ): Promise<number> {
+  private async countPixels(clip: Box, min: Rgb, max: Rgb): Promise<number> {
     const png = await this.page.screenshot({ clip });
     return this.page.evaluate(
       async ({ base64, min, max }) => {
