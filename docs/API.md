@@ -314,7 +314,7 @@ Authorization: Bearer <accessToken da Ana>
     "floor": ["concrete", "concrete", "concrete" /* … */],
     // 768 itens; null = sem parede
     "walls": ["plaster", "plaster", "plaster" /* … */],
-    // 102 móveis; x e y são o canto de menor x,y; rotation de 0 a 3
+    // 102 móveis; x e y são o canto de menor x,y; rotation de 0 a 3 (a frente olha para SW, SE, NE, NW)
     "furniture": [
       { "id": "f1", "kind": "desk-pc", "x": 2, "y": 3, "rotation": 0 },
       { "id": "f2", "kind": "office-chair", "x": 2, "y": 4, "rotation": 0 }

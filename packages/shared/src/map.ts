@@ -7,7 +7,7 @@ import {
   type FurnitureKind,
 } from './catalog.js';
 import { MAP_MAX_SIZE, MAP_MIN_SIZE } from './constants.js';
-import type { TilePos } from './iso.js';
+import type { Direction, TilePos } from './iso.js';
 import type { WalkGrid } from './pathfinding.js';
 
 export const tilePosSchema = z.object({
@@ -27,6 +27,11 @@ export const furnitureInstanceSchema = z.object({
   /** Canto de menor x e y da área ocupada. */
   x: z.int().min(0),
   y: z.int().min(0),
+  /**
+   * Giro em passos de 90°. A frente do móvel (tela, gaveta, porta) olha para SW, SE, NE e NW
+   * nas rotações 0, 1, 2 e 3. No assento, o encosto é que fica desse lado: quem senta olha para
+   * o lado oposto (`seatFacing`). Assim, a cadeira na frente de uma mesa tem a rotação da mesa.
+   */
   rotation: z.literal([0, 1, 2, 3]),
 });
 export type FurnitureInstance = z.infer<typeof furnitureInstanceSchema>;
@@ -68,6 +73,14 @@ export function tileIndex(map: { width: number }, p: TilePos): number {
 export function furnitureSize(kind: FurnitureKind, rotation: number): { w: number; h: number } {
   const { w, h } = FURNITURE_CATALOG[kind].size;
   return rotation % 2 === 1 ? { w: h, h: w } : { w, h };
+}
+
+const SEAT_FACING: readonly Direction[] = ['NE', 'NW', 'SW', 'SE'];
+
+/** Para onde olha quem senta no móvel, ou `null` se ele não é assento. */
+export function seatFacing(kind: FurnitureKind, rotation: number): Direction | null {
+  if (!FURNITURE_CATALOG[kind].seat) return null;
+  return SEAT_FACING[((rotation % 4) + 4) % 4]!;
 }
 
 /** Tiles ocupados por um móvel, em ordem de linha (y) e coluna (x). */

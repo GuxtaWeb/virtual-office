@@ -1,4 +1,4 @@
-import { FURNITURE_CATALOG, type Direction, type FurnitureKind } from '@vo/shared';
+import type { FurnitureKind } from '@vo/shared';
 import {
   renderModel,
   type Model,
@@ -13,10 +13,9 @@ import { hash2, hexRgb, mix, shade, tint, type Rgb } from './pixels';
 /**
  * Móveis procedurais, feitos de caixas no espaço do modelo (ver `art-model`).
  *
- * Convenção de rotação: na rotação 0 a frente do móvel (+v) olha para +y (SW).
- * Assentos são o contrário: quem senta olha para −v e o encosto fica em +v,
- * então a cadeira na frente de uma mesa, as duas na rotação 0, olha para ela.
- * Cada rotação gira a peça 90° no mesmo sentido na tela (SW → SE → NE → NW).
+ * Rotação: a convenção é a de `FurnitureInstance.rotation` e `seatFacing`, em
+ * `@vo/shared`. A frente do móvel é a face +v do modelo; nos assentos, o encosto
+ * fica em +v e quem senta olha para −v.
  *
  * Medidas em 1/32 de tile (u, v) e pixels (z), para as arestas caírem em pixel exato.
  */
@@ -521,12 +520,4 @@ const TALL: ReadonlySet<FurnitureKind> = new Set<FurnitureKind>([
 /** Móvel alto, que fica translúcido quando esconde o próprio avatar. */
 export function isTallFurniture(kind: FurnitureKind): boolean {
   return TALL.has(kind);
-}
-
-const SEAT_FACING: readonly Direction[] = ['NE', 'NW', 'SW', 'SE'];
-
-/** Para onde olha quem senta no móvel, ou `null` se não é assento. */
-export function seatFacing(kind: FurnitureKind, rotation: number): Direction | null {
-  if (!FURNITURE_CATALOG[kind].seat) return null;
-  return SEAT_FACING[((rotation % 4) + 4) % 4]!;
 }

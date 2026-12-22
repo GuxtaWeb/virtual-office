@@ -1,6 +1,6 @@
 import {
-  FURNITURE_CATALOG,
   buildWalkGrid,
+  seatFacing,
   tileToScreen,
   type Direction,
   type FurnitureInstance,
@@ -10,7 +10,7 @@ import {
 import type { RenderedArt, Rotation } from './art-model';
 import { DEPTH, frontDepth, objectDepth } from './depth';
 import { floorFrameName, floorVariant } from './floor-art';
-import { isDecal, isTallFurniture, renderFurniture, seatFacing } from './furniture-art';
+import { isDecal, isTallFurniture, renderFurniture } from './furniture-art';
 import type { Pixels } from './pixels';
 import { WALL_HEIGHT, renderWall, wallArtKey, wallNeighbors } from './wall-art';
 
@@ -170,7 +170,7 @@ export function buildScenePlan(map: OfficeMapData): ScenePlan {
     const art = renderFurniture(f.kind, rotation);
     sprites.push(...furnitureSprites(f, art, `furn:${f.kind}:${rotation}`, frames));
     const facing = seatFacing(f.kind, rotation);
-    if (facing && FURNITURE_CATALOG[f.kind].seat) {
+    if (facing) {
       for (let dy = 0; dy < art.h; dy++) {
         for (let dx = 0; dx < art.w; dx++) {
           const tx = f.x + dx;

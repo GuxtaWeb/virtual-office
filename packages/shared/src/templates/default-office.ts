@@ -13,6 +13,8 @@ const H = 24;
  * - Sala Aurora (x 24–31, y 1–6) e Sala Boreal (x 24–31, y 8–13), privadas,
  *   com parede de vidro em x = 23 e uma porta cada (23,4) e (23,11);
  * - lounge (x 1–12, y 14–23) e recepção (x 13–31, y 14–23) com o spawn.
+ *
+ * Assentos: rotação 0 olha para −y, 1 para −x, 2 para +y e 3 para +x (`seatFacing`).
  */
 export function createDefaultOfficeMap(): OfficeMapData {
   const floor: (FloorKind | null)[] = new Array<FloorKind | null>(W * H).fill('concrete');
@@ -82,13 +84,13 @@ export function createDefaultOfficeMap(): OfficeMapData {
   // Sala Aurora
   place('meeting-table', 26, 3);
   for (const x of [26, 27, 28]) {
-    place('chair', x, 2);
+    place('chair', x, 2, 2);
     place('chair', x, 5);
   }
-  place('chair', 25, 3);
-  place('chair', 25, 4);
-  place('chair', 29, 3);
-  place('chair', 29, 4);
+  place('chair', 25, 3, 3);
+  place('chair', 25, 4, 3);
+  place('chair', 29, 3, 1);
+  place('chair', 29, 4, 1);
   place('tv-screen', 26, 1);
   place('whiteboard', 30, 1);
   place('plant', 31, 6);
@@ -96,13 +98,13 @@ export function createDefaultOfficeMap(): OfficeMapData {
   // Sala Boreal
   place('meeting-table', 26, 10);
   for (const x of [26, 27, 28]) {
-    place('chair', x, 9);
+    place('chair', x, 9, 2);
     place('chair', x, 12);
   }
-  place('chair', 25, 10);
-  place('chair', 25, 11);
-  place('chair', 29, 10);
-  place('chair', 29, 11);
+  place('chair', 25, 10, 3);
+  place('chair', 25, 11, 3);
+  place('chair', 29, 10, 1);
+  place('chair', 29, 11, 1);
   place('tv-screen', 26, 8);
   place('whiteboard', 30, 8);
   place('plant', 31, 13);
@@ -111,11 +113,11 @@ export function createDefaultOfficeMap(): OfficeMapData {
   place('coffee-machine', 1, 15);
   place('bookshelf', 8, 14);
   place('lamp', 10, 16);
-  place('sofa', 4, 16);
+  place('sofa', 4, 16, 2);
   place('rug', 4, 17);
   place('coffee-table', 4, 18);
-  place('armchair', 2, 18);
-  place('armchair', 7, 18);
+  place('armchair', 2, 18, 3);
+  place('armchair', 7, 18, 1);
   place('sofa', 4, 20);
   place('tv-screen', 1, 19, 1);
   place('plant', 1, 22);
@@ -123,14 +125,14 @@ export function createDefaultOfficeMap(): OfficeMapData {
 
   // Recepção
   place('reception-desk', 25, 17);
-  place('office-chair', 26, 16);
+  place('office-chair', 26, 16, 2);
   place('plant', 24, 15);
   place('plant', 31, 15);
   place('plant', 31, 23);
   place('sofa', 15, 21);
   place('sofa', 18, 21);
   place('coffee-table', 16, 19);
-  place('armchair', 14, 19);
+  place('armchair', 14, 19, 3);
 
   const zones: ZoneDef[] = [
     { id: 'reception', name: 'Recepção', kind: 'OPEN', tiles: zoneTiles(13, 14, 31, 23) },

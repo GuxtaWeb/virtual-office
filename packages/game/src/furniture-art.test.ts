@@ -1,4 +1,4 @@
-import { FURNITURE_CATALOG, FURNITURE_KINDS, furnitureSize, type FurnitureKind } from '@vo/shared';
+import { FURNITURE_KINDS, furnitureSize, type FurnitureKind } from '@vo/shared';
 import { describe, expect, it } from 'vitest';
 import { modelToWorld, type Rotation } from './art-model';
 import {
@@ -7,7 +7,6 @@ import {
   isDecal,
   isTallFurniture,
   renderFurniture,
-  seatFacing,
 } from './furniture-art';
 import { paintOrder } from './iso-raster';
 import { alphaAt, rgbAt, type Pixels } from './pixels';
@@ -82,14 +81,6 @@ describe('arte dos móveis', () => {
     // Móvel que não é assento não tem camada da frente.
     for (const r of ROTATIONS) {
       expect(renderFurniture('meeting-table', r).slices.some((s) => s.front)).toBe(false);
-    }
-  });
-
-  it('assentos olham para −v: NE, NW, SW, SE nas rotações 0–3', () => {
-    expect([0, 1, 2, 3].map((r) => seatFacing('chair', r))).toEqual(['NE', 'NW', 'SW', 'SE']);
-    for (const kind of FURNITURE_KINDS) {
-      if (FURNITURE_CATALOG[kind].seat) expect(seatFacing(kind, 0)).toBe('NE');
-      else expect(seatFacing(kind, 0)).toBeNull();
     }
   });
 

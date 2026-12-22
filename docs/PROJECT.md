@@ -129,7 +129,7 @@ Cada cadastro cria um escritório pessoal com o mapa-modelo padrão. Assim, o lo
 
 - Grade de tiles isométrica com tile de **64×32 px** e mapa-modelo de cerca de **32×24 tiles**: recepção, área aberta com mesas, lounge e **duas salas de reunião privadas**.
 - Movimento **por clique no piso**, como no Habbo, mais as setas para andar um tile por vez. O caminho é calculado por **A\* no pacote `shared`**, com o mesmo código no cliente e no servidor.
-- Profundidade pela ordem `x + y` do tile, com móveis de múltiplos tiles ordenados pelo tile mais à frente.
+- Profundidade pela ordem `x + y` do tile, com móveis de múltiplos tiles ordenados pelo tile mais à frente. _Na implementação, o motor fatia o móvel por tile e ordena cada fatia pelo próprio tile: um avatar ao lado de uma mesa comprida fica atrás de uma ponta e na frente da outra, o que um tile só por móvel não permite._
 - 4 direções de avatar (as diagonais isométricas), animação parado e andando com 4 frames, velocidade de 4 tiles por segundo.
 - Câmera segue o próprio avatar, com zoom de 1x a 2x em inteiros (pixel art sem borrar).
 

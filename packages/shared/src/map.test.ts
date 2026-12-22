@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { FURNITURE_CATALOG } from './catalog.js';
+import { FURNITURE_CATALOG, FURNITURE_KINDS, type FurnitureKind } from './catalog.js';
+import type { Direction } from './iso.js';
 import {
   buildWalkGrid,
   createZoneLookup,
   furnitureFootprint,
   officeMapSchema,
+  seatFacing,
   tileIndex,
+  type FurnitureInstance,
   type OfficeMapData,
 } from './map.js';
 import { findPath, isWalkable } from './pathfinding.js';
@@ -52,6 +55,50 @@ describe('createDefaultOfficeMap', () => {
 
   it('usa só móveis do catálogo', () => {
     for (const f of map.furniture) expect(FURNITURE_CATALOG[f.kind]).toBeDefined();
+  });
+
+  it('quem senta olha para a mesa ou o balcão mais próximo', () => {
+    const tables: FurnitureKind[] = [
+      'desk',
+      'desk-pc',
+      'meeting-table',
+      'coffee-table',
+      'reception-desk',
+    ];
+    const step: Record<Direction, [number, number]> = {
+      NE: [0, -1],
+      SE: [1, 0],
+      SW: [0, 1],
+      NW: [-1, 0],
+    };
+    const tableTiles = new Set(
+      map.furniture
+        .filter((f) => tables.includes(f.kind))
+        .flatMap(furnitureFootprint)
+        .map((t) => `${t.x},${t.y}`),
+    );
+    /** Lados do assento com uma mesa a exatos `reach` tiles. */
+    const sidesWithTable = (seat: FurnitureInstance, reach: number) =>
+      (Object.keys(step) as Direction[]).filter((side) =>
+        furnitureFootprint(seat).some((t) =>
+          tableTiles.has(`${t.x + step[side][0] * reach},${t.y + step[side][1] * reach}`),
+        ),
+      );
+
+    const seats = map.furniture.filter((f) => FURNITURE_CATALOG[f.kind].seat);
+    const wrong: string[] = [];
+    let alone = 0;
+    for (const seat of seats) {
+      const near = sidesWithTable(seat, 1);
+      const sides = near.length > 0 ? near : sidesWithTable(seat, 2);
+      if (sides.length === 0) alone++;
+      else if (!sides.includes(seatFacing(seat.kind, seat.rotation)!)) {
+        wrong.push(`${seat.kind} em (${seat.x}, ${seat.y}): deveria olhar para ${sides.join('/')}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(seats.length).toBeGreaterThan(50);
+    expect(alone).toBe(1); // o segundo sofá da recepção
   });
 });
 
@@ -114,6 +161,18 @@ describe('buildWalkGrid', () => {
     const grid = buildWalkGrid(map, { blockedZoneIds: ['meeting-a'] });
     const zone = map.zones.find((z) => z.id === 'meeting-a')!;
     for (const i of zone.tiles) expect(grid.walkable[i]).toBe(0);
+  });
+});
+
+describe('seatFacing', () => {
+  it('o assento gira de 90 em 90 graus a partir de NE', () => {
+    expect([0, 1, 2, 3].map((r) => seatFacing('chair', r))).toEqual(['NE', 'NW', 'SW', 'SE']);
+  });
+
+  it('só vale para móveis em que se senta', () => {
+    for (const kind of FURNITURE_KINDS) {
+      expect(seatFacing(kind, 0), kind).toBe(FURNITURE_CATALOG[kind].seat ? 'NE' : null);
+    }
   });
 });
 
