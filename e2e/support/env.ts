@@ -40,4 +40,5 @@ export const API_ENV = {
     '/virtual_office_e2e',
   ),
   REDIS_URL: withPath(process.env.REDIS_URL || 'redis://localhost:6379', '/9'),
+  LIVEKIT_ROOM_PREFIX: 'e2e:',
 };

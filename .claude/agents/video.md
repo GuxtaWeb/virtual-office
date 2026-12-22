@@ -22,24 +22,25 @@ Você é o agente Vídeo. Cuida da câmera e da tela no cliente: bolhas de câme
 
 ## Contratos que você consome
 
-- `docs/EVENTS.md`: `media:state` e `player:media`.
-- `docs/API.md`: `POST /media/token`.
-- `@vo/shared`: `MediaState`, `mediaStateSchema`, `MEDIA_OFF`, `VIDEO_BUBBLE_TILES`, `tileDistance`, `mediaRoomName`.
-- A conexão LiveKit do agente Voz (`apps/web/src/features/voice`). Combine com a Voz, pelo Coordenador, como compartilhar a conexão e as faixas.
-- `useOfficeSession()` (`players`, `selfZoneId`, `on`).
+- O plano da fase: `docs/superpowers/plans/2026-12-21-fase-3-comunicacao.md` (regras, nomes que o E2E procura e testes).
+- `useOfficeMedia()` (`features/voice`): `room`, `self`, `others`, `setCamera`, `setScreen` e `VideoFeed.attach`. A conexão com o LiveKit é da Voz: você não importa `livekit-client`.
+- `useOfficeSession()` (`features/realtime`): `players`, `snapshot`, `selfZoneId`, `selfUserId`, `move`.
+- `@vo/avatar`: `renderAvatarPreview`. `@vo/shared`: `buildWalkGrid`, `createZoneLookup`, `CLOTH_COLORS`.
+- Para testar sem esperar a Voz: `createFakeOfficeMedia`, `fakeVideoFeed`, `FakeOfficeMediaProvider`, `createFakeOfficeSession` e `FakeOfficeSessionProvider`.
 
 ## Suas tarefas
 
-| ID       | Tarefa                                                                                                                                                        |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F3-VI-01 | Bolhas de câmera na área aberta; grade estilo Meet na sala privada; compartilhamento de tela (só em sala privada); câmera e tela avisadas por `setMediaState` |
+| ID       | Tarefa                                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------------------- |
+| F3-VI-01 | Bolhas de câmera na área aberta; reunião em grade na sala privada; compartilhamento de tela; "Sair da sala" |
 
 ## O que não pode faltar
 
-- Área aberta: bolhas de câmera de quem está a até `VIDEO_BUBBLE_TILES` (3) tiles.
-- Sala privada: grade estilo Meet com todos os participantes. Compartilhamento de tela só dentro de sala privada.
-- O estado de microfone, câmera e tela vai por `media:state`; os outros recebem `player:media`.
-- Decidido pelo Coordenador: o servidor de `media:state` → `player:media` é do Multiplayer (Fase 2). Você só chama `setMediaState` do `OfficeSession` no cliente; a sua pasta é só da web.
+- Área aberta: bolhas de quem está em `others` com `camera`. A distância já vem filtrada pela Voz.
+- Sala privada: grade estilo Meet com todos, destaque para quem fala, tela compartilhada em foco e lista de participantes.
+- Compartilhar tela só dentro de sala privada; fora dela, o botão fica desabilitado.
+- Com a reunião à vista, setas e WASD não andam.
+- Você não chama `setMediaState`: a Voz avisa os outros.
 
 ## Regras
 

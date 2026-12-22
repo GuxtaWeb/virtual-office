@@ -107,6 +107,7 @@ Na Fase 2, só o Coordenador altera `packages/shared`, `packages/db`, o `package
 - LiveKit: 7880 (HTTP e WebSocket), 7881 (TCP) e 7882 (UDP, mux). Não use faixas UDP a partir de 50000: o Windows reserva 50000–50059.
 - **Worktrees em paralelo:** o Coordenador cria o `.env` de cada worktree e o `apps/web/.env.local`, com portas, índices do Redis e banco de testes próprios (tabela abaixo). Não use as portas 3000 e 4000, que são da `main`. Para ver no navegador: a API com `npm run dev -w @vo/api` (lê `API_PORT` do seu `.env`) e a web com `npx next dev --port <sua porta web>` dentro de `apps/web`. Não rode `npm run e2e` na worktree: o Playwright usa a porta 3000 e reaproveitaria o servidor de outra worktree. O Coordenador roda o `@smoke` na `main` a cada merge.
 - O Redis adapter do Socket.IO usa canais por índice do banco do Redis (`socketIoRedisKey`), então worktrees em índices diferentes não trocam eventos entre si.
+- O servidor LiveKit é um só para todos: cada `.env` de worktree tem o seu `LIVEKIT_ROOM_PREFIX` (`voice:`, `video:`), para uma API não tirar das salas as pessoas de outra. O E2E usa `e2e:`.
 
 | Worktree             | Web  | API  | Redis (dev / teste) | Banco de teste           |
 | -------------------- | ---- | ---- | ------------------- | ------------------------ |
@@ -118,6 +119,7 @@ Na Fase 2, só o Coordenador altera `packages/shared`, `packages/db`, o `package
 | `backend`            | 3005 | 4005 | 2 / 3               | `virtual_office_test_be` |
 | `chat`               | 3006 | 4006 | 6 / 7               | `virtual_office_test_ch` |
 | `voice` (Fase 3)     | 3007 | 4007 | 12 / 13             | `virtual_office_test_vo` |
+| `video` (Fase 3)     | 3009 | 4009 | 11 / —              | —                        |
 | `admin` (Fase 4)     | 3008 | 4008 | 14 / 15             | `virtual_office_test_ad` |
 | E2E com API          | 3100 | 4100 | — / 9               | `virtual_office_e2e`     |
 

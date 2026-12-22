@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { loadEnv, type Env } from '../config/env.js';
 import { loadRootEnvFile } from '../config/load-env.js';
 
@@ -7,6 +8,7 @@ import { loadRootEnvFile } from '../config/load-env.js';
  * um teste de integração nunca apague dados do banco de desenvolvimento.
  * `REDIS_URL_TEST` (opcional, ex.: `redis://localhost:6379/1`) isola o Redis.
  * Cada agente pode ter o próprio banco (ex.: `virtual_office_test_be`).
+ * As salas do LiveKit levam um prefixo só desta execução: os testes nunca tocam nas do dev.
  */
 export function loadIntegrationEnv(): Env {
   loadRootEnvFile();
@@ -20,5 +22,6 @@ export function loadIntegrationEnv(): Env {
     ...process.env,
     DATABASE_URL: databaseUrl,
     REDIS_URL: process.env['REDIS_URL_TEST'] || process.env['REDIS_URL'],
+    LIVEKIT_ROOM_PREFIX: `test-${randomUUID().slice(0, 8)}:`,
   });
 }

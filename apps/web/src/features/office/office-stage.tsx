@@ -170,7 +170,7 @@ export function OfficeStage({ selfUserId }: { selfUserId: string }) {
       {hint ? (
         <p
           role="status"
-          className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-lg bg-ink-900/90 px-3 py-1.5 text-sm text-ink-200 ring-1 ring-ink-700"
+          className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-lg bg-ink-900/90 px-3 py-1.5 text-sm text-ink-200 ring-1 ring-ink-700"
         >
           {hint}
         </p>

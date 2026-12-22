@@ -7,6 +7,7 @@ import { RedisModule } from './infra/redis/redis.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ChatModule } from './modules/chat/chat.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { MediaModule } from './modules/media/media.module.js';
 import { OfficesModule } from './modules/offices/offices.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -14,7 +15,7 @@ import { UsersModule } from './modules/users/users.module.js';
 /**
  * Módulo raiz. Recebe o ambiente já validado (`loadEnv()` no `main.ts`).
  * Ponto de integração do Coordenador: cada agente preenche o próprio módulo e
- * não altera esta lista. Fases 3 e 4 acrescentam media, invites e admin.
+ * não altera esta lista. A Fase 4 acrescenta maps, invites e admin.
  */
 @Module({})
 export class AppModule {
@@ -32,6 +33,7 @@ export class AppModule {
         OfficesModule,
         RealtimeModule,
         ChatModule,
+        MediaModule,
       ],
     };
   }

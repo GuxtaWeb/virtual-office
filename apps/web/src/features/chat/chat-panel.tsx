@@ -98,6 +98,8 @@ function ChatDock() {
     <aside
       ref={panel}
       aria-label="Chat"
+      // Quem divide a tela com o painel (barra de voz, reunião) reserva o espaço dele.
+      data-chat-panel=""
       className="pointer-events-auto absolute right-3 bottom-3 flex h-[min(32rem,calc(100%-5rem))] w-80 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-xl bg-ink-900/95 ring-1 ring-ink-700"
     >
       <div className="flex items-center gap-1 border-b border-ink-800 p-1.5">

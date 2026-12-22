@@ -23,27 +23,28 @@ Você é o agente Voz. Cuida do áudio: a API emite tokens do LiveKit para a sal
 
 ## Contratos que você consome
 
-- `docs/API.md`: `POST /media/token`.
-- `docs/EVENTS.md` §5 (tranca de sala) e §7 (presença).
-- `@vo/shared`: `mediaTokenInputSchema`, `mediaRoomSchema`, `MediaRoom`, `MediaTokenResponse`, `mediaRoomName`, `VOICE_FULL_VOLUME_TILES`, `VOICE_SILENT_TILES`, `VOICE_SUBSCRIBE_TILES`, `tileDistance`, `sampleMove`.
-- API: `PresenceReader.getCurrentZoneId` (Multiplayer), `OfficeAccessService` e as variáveis `LIVEKIT_URL`, `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET` (`docs/ARCHITECTURE.md` §4.3).
-- Web: `useOfficeSession()` (`players`, `selfZoneId`, `serverNow`) e `apps/web/src/lib/api.ts`.
+- O plano da fase: `docs/superpowers/plans/2026-12-21-fase-3-comunicacao.md` (o que foi medido no LiveKit, regras e testes de cada pacote).
+- `docs/API.md`: `POST /media/token`. `docs/EVENTS.md` §5 (tranca de sala) e §7 (presença).
+- `@vo/shared`: `mediaTokenInputSchema`, `MediaRoom`, `MediaTokenResponse`, `mediaRoomName`, `VOICE_FULL_VOLUME_TILES`, `VOICE_SILENT_TILES`, `VOICE_SUBSCRIBE_TILES`, `VIDEO_BUBBLE_TILES`, `tileDistance`, `sampleMove`.
+- API: `PresenceReader`, `OfficeAccessService`, `OfficeMapService`, `RedisService` e as variáveis `LIVEKIT_*` pelo token `ENV`.
+- Web: `useOfficeSession()` e `apps/web/src/lib/api.ts`. Você implementa `OfficeMedia` (`features/voice/office-media.tsx`), que o Vídeo consome: mudar a interface é mudança de contrato.
 - Bibliotecas já instaladas: `livekit-server-sdk` (API) e `livekit-client` (web).
 
 ## Suas tarefas
 
-| ID       | Tarefa                                                                                                                     |
-| -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| F3-VO-01 | `POST /media/token` e salas LiveKit aberta e privada (a tranca de zona passou para F2-MP)                                  |
-| F3-VO-02 | Cliente: volume por distância, assinatura seletiva, troca de sala ao entrar e sair de zona privada, controles de microfone |
+| ID       | Tarefa                                                                                                                |
+| -------- | --------------------------------------------------------------------------------------------------------------------- |
+| F3-VO-01 | `POST /media/token`, salas LiveKit aberta e privada, e a guarda que tira das salas quem saiu do lugar                 |
+| F3-VO-02 | Cliente: conexão que segue a zona, volume por distância, assinatura seletiva, microfone, som bloqueado e dispositivos |
 
 ## O que não pode faltar
 
-- Salas `office:{officeId}:open` e `office:{officeId}:zone:{zoneId}`, sempre geradas por `mediaRoomName`.
-- Token de sala privada só para quem está na zona agora (`NOT_IN_ZONE`). A tranca não é checada aqui: desde a Fase 2 ela é garantida pelo movimento (Multiplayer), porque ninguém de fora entra numa sala trancada.
-- Área aberta (PROJECT §7.7): assina só quem está a até `VOICE_SUBSCRIBE_TILES` (8) tiles. Volume de 100% até `VOICE_FULL_VOLUME_TILES` (2) tiles, caindo em linha reta até 0% em `VOICE_SILENT_TILES` (7). Paredes não bloqueiam som, e zonas `OPEN` não mudam quem ouve quem.
-- Ao entrar numa zona `PRIVATE`, troca para a sala dela; ao sair, volta para a sala aberta.
-- Controles de microfone. Avise o estado com `setMediaState` do `OfficeSession`; o servidor (`media:state` → `player:media`) é do Multiplayer.
+- Token de sala privada só para quem está na zona agora (`NOT_IN_ZONE`), e da área aberta só para quem está no escritório (`NOT_IN_OFFICE`). A tranca não é checada aqui: ela é garantida pelo movimento (Multiplayer).
+- A guarda no servidor: o token sozinho não protege a sala privada, porque o LiveKit renova o de quem está conectado.
+- Volume de 100% até 2 tiles, caindo em linha reta até 0% em 7. Paredes não bloqueiam som, e zonas `OPEN` não mudam quem ouve quem.
+- Ao entrar numa zona `PRIVATE`, sai da sala aberta antes de entrar na dela; ao sair, o contrário. O microfone nunca fala na sala errada.
+- Só você chama `setMediaState` do `OfficeSession`; o servidor (`media:state` → `player:media`) é do Multiplayer.
+- `livekit-client` só em `livekit-connection.ts`, carregado com `import()`: as outras páginas não pagam por ele.
 - Testes que precisam do LiveKit ficam em `*.int.test.ts` (com `npm run services:up`).
 
 ## Regras

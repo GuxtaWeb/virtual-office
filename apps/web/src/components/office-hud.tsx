@@ -2,7 +2,7 @@
 
 import type { ErrorCode, ZoneDef } from '@vo/shared';
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
   useOfficeSession,
   type OfficeSession,
@@ -35,10 +35,9 @@ const LOCK_MESSAGES: Partial<Record<ErrorCode, string>> = {
 /**
  * Barra sobre o canvas do escritório: volta para a lista, nome do escritório,
  * conexão, zona atual com "Trancar sala"/"Destrancar" nas zonas `PRIVATE`,
- * "Seu avatar" e "Sair" (da conta). `children`: controles extras, como os de
- * voz e vídeo da Fase 3.
+ * "Seu avatar" e "Sair" (da conta). Voz e vídeo ficam na `MediaBar`.
  */
-export function OfficeHud({ children }: { children?: ReactNode }) {
+export function OfficeHud() {
   const session = useOfficeSession();
   const logout = useSession((s) => s.logout);
   const { snapshot, selfZoneId, status } = session;
@@ -82,7 +81,6 @@ export function OfficeHud({ children }: { children?: ReactNode }) {
       </div>
 
       <div className={`${floatingPanel} flex items-center gap-1.5 px-2 py-1.5`}>
-        {children}
         <Link href="/avatar" className={buttonChip}>
           Seu avatar
         </Link>

@@ -193,17 +193,6 @@ describe('OfficeHud', () => {
     expect(heading.querySelector('b')).toBeNull();
   });
 
-  it('aceita controles extras (voz e vídeo, Fase 3) ao lado dos links', () => {
-    render(
-      <FakeOfficeSessionProvider session={session()}>
-        <OfficeHud>
-          <button type="button">Microfone</button>
-        </OfficeHud>
-      </FakeOfficeSessionProvider>,
-    );
-    expect(screen.getByRole('button', { name: 'Microfone' })).toBeTruthy();
-  });
-
   it('"Sair" encerra a sessão da conta', async () => {
     const fetchMock = createFetchRouter({ 'POST /auth/logout': noContent });
     vi.stubGlobal('fetch', fetchMock);

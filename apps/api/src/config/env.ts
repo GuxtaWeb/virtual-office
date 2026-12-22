@@ -42,6 +42,15 @@ export const envSchema = z.object({
   LIVEKIT_URL: urlVar(/^(wss?|https?)$/, 'ws://localhost:7880'),
   LIVEKIT_API_KEY: textVar(),
   LIVEKIT_API_SECRET: textVar(),
+  /**
+   * Começo do nome das salas do LiveKit. Ambientes que dividem um servidor LiveKit (dev, worktrees,
+   * E2E) usam prefixos diferentes, para não se ouvirem nem tirarem as pessoas uns dos outros.
+   */
+  LIVEKIT_ROOM_PREFIX: z
+    .string()
+    .regex(/^[a-z0-9-]+:$/, 'use minúsculas, números e hífen, com dois-pontos no fim, como e2e:')
+    .or(z.literal(''))
+    .default(''),
 });
 
 export type Env = Readonly<z.output<typeof envSchema>>;

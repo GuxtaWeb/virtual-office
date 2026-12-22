@@ -15,6 +15,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     LIVEKIT_URL: 'ws://localhost:7880',
     LIVEKIT_API_KEY: 'devkey',
     LIVEKIT_API_SECRET: 'secret',
+    LIVEKIT_ROOM_PREFIX: '',
     ...overrides,
   });
 }

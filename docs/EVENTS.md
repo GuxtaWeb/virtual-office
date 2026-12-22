@@ -66,7 +66,7 @@ Ponto de integração do plano da Fase 2. `apps/web/src/features/realtime` (Mult
 | `serverNow()`                 | `Date.now() + offset` (§6)                                                                                             |
 | `move(to)`                    | emite `player:move`; resolve com o `MoveState` do servidor ou rejeita com `ApiError` (ex.: `PATH_NOT_FOUND`)           |
 | `setZoneLock(zoneId, locked)` | emite `zone:lock`; rejeita com `ApiError` (`NOT_IN_ZONE`, `FORBIDDEN`)                                                 |
-| `setMediaState(state)`        | emite `media:state` (microfone, câmera e tela); a Voz e o Vídeo chamam na Fase 3                                       |
+| `setMediaState(state)`        | emite `media:state` (microfone, câmera e tela); só a Voz chama (`OfficeMediaProvider`)                                 |
 | `socket`                      | o `OfficeSocket`, ou `null`                                                                                            |
 | `on(event, handler)`          | assina um evento servidor → cliente; devolve a função que cancela                                                      |
 
@@ -349,7 +349,7 @@ Valores de `RATE_LIMITS` (`packages/shared/src/constants.ts`):
 
 1. **Token expirado com o socket aberto.** Resolvido na F1-05: o `AppIoAdapter` fecha o transporte quando o access token vence, e o cliente reconecta sozinho com o token novo. O cliente renova o token cerca de 1 min antes de vencer, e o servidor só emite `player:presence { connected: false }` depois de 3 s sem reconexão, para os avatares não piscarem a cada 15 min (F2-MP-03).
 2. **Rotas maiores que `MAX_PATH_TILES`.** Recusadas com `PATH_NOT_FOUND`. Cortar a rota levaria o avatar a um lugar que a pessoa não escolheu.
-3. **`media:state` → `player:media`.** É do Multiplayer, na Fase 2 (`modules/realtime`): valida, grava em `PlayerState.media` no Redis e transmite `player:media`. Na Fase 3, a Voz e o Vídeo só chamam `setMediaState` no cliente.
+3. **`media:state` → `player:media`.** É do Multiplayer, na Fase 2 (`modules/realtime`): valida, grava em `PlayerState.media` no Redis e transmite `player:media`. No cliente, só a Voz chama `setMediaState`, com o que a conexão está transmitindo (Fase 3).
 4. **`office:join` num socket que já está em outro escritório.** O servidor faz antes o `office:leave` do anterior (sai da sala `office:{id}` e os outros de lá recebem `player:left`) e então segue com o join.
 
 ## 13. Fluxos

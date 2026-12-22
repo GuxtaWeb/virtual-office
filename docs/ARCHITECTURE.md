@@ -217,21 +217,21 @@ Web e API rodam com Node direto no dev (`npm run dev`) e em contêiner na produ�
 
 O `.env` fica na raiz do repositório.
 
-| Variável                  | Valor de dev (`.env.example`)                           | Quem lê                                  | Para quê                                                                                       |
-| ------------------------- | ------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`            | `postgresql://vo:vo@localhost:5432/virtual_office`      | `@vo/db` (`prisma.config.ts`, seed), api | banco principal                                                                                |
-| `DATABASE_URL_TEST`       | `postgresql://vo:vo@localhost:5432/virtual_office_test` | testes de integração                     | banco de teste                                                                                 |
-| `REDIS_URL`               | `redis://localhost:6379`                                | api                                      | presença, trancas, rate limit, adapter                                                         |
-| `API_PORT`                | `4000`                                                  | api                                      | porta HTTP e WebSocket (padrão 4000)                                                           |
-| `WEB_ORIGIN`              | `http://localhost:3000`                                 | api                                      | origem liberada no CORS do REST e do Socket.IO                                                 |
-| `JWT_SECRET`              | um valor de dev                                         | api                                      | assina o access token; mínimo 32 caracteres; troque em produção                                |
-| `LIVEKIT_URL`             | `ws://localhost:7880`                                   | api                                      | volta em `MediaTokenResponse.url`                                                              |
-| `LIVEKIT_API_KEY`         | `devkey`                                                | api                                      | assina tokens LiveKit; igual à chave de `infra/livekit/livekit.yaml`                           |
-| `LIVEKIT_API_SECRET`      | `devsecret-change-me-devsecret-change-me`               | api                                      | segredo da chave acima; 32+ caracteres                                                         |
-| `NEXT_PUBLIC_API_URL`     | `http://localhost:4000`                                 | web                                      | base do REST e do Socket.IO                                                                    |
-| `NEXT_PUBLIC_LIVEKIT_URL` | `ws://localhost:7880`                                   | web                                      | servidor LiveKit                                                                               |
-| `NODE_ENV`                | não está no arquivo                                     | api                                      | `development` (padrão), `test` ou `production`                                                 |
-| `E2E_WITH_API`            | não está no arquivo                                     | e2e                                      | `1` roda também os fluxos de `e2e/tests/flows`, com web, API, banco e índice do Redis próprios |
+| Variável              | Valor de dev (`.env.example`)                           | Quem lê                                  | Para quê                                                                                                  |
+| --------------------- | ------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | `postgresql://vo:vo@localhost:5432/virtual_office`      | `@vo/db` (`prisma.config.ts`, seed), api | banco principal                                                                                           |
+| `DATABASE_URL_TEST`   | `postgresql://vo:vo@localhost:5432/virtual_office_test` | testes de integração                     | banco de teste                                                                                            |
+| `REDIS_URL`           | `redis://localhost:6379`                                | api                                      | presença, trancas, rate limit, adapter                                                                    |
+| `API_PORT`            | `4000`                                                  | api                                      | porta HTTP e WebSocket (padrão 4000)                                                                      |
+| `WEB_ORIGIN`          | `http://localhost:3000`                                 | api                                      | origem liberada no CORS do REST e do Socket.IO                                                            |
+| `JWT_SECRET`          | um valor de dev                                         | api                                      | assina o access token; mínimo 32 caracteres; troque em produção                                           |
+| `LIVEKIT_URL`         | `ws://localhost:7880`                                   | api                                      | volta em `MediaTokenResponse.url`                                                                         |
+| `LIVEKIT_API_KEY`     | `devkey`                                                | api                                      | assina tokens LiveKit; igual à chave de `infra/livekit/livekit.yaml`                                      |
+| `LIVEKIT_API_SECRET`  | `devsecret-change-me-devsecret-change-me`               | api                                      | segredo da chave acima; 32+ caracteres                                                                    |
+| `LIVEKIT_ROOM_PREFIX` | vazio                                                   | api                                      | começo do nome das salas do LiveKit; um para cada ambiente que divide o mesmo servidor (`e2e:`, `voice:`) |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:4000`                                 | web                                      | base do REST e do Socket.IO                                                                               |
+| `NODE_ENV`            | não está no arquivo                                     | api                                      | `development` (padrão), `test` ou `production`                                                            |
+| `E2E_WITH_API`        | não está no arquivo                                     | e2e                                      | `1` roda também os fluxos de `e2e/tests/flows`, com web, API, banco e índice do Redis próprios            |
 
 - A API valida o ambiente na subida com `envSchema` e `loadEnv` (Task 5): se faltar variável ou o segredo for fraco, ela não sobe e o erro lista as chaves inválidas. Ela lê o `.env` da raiz com `process.loadEnvFile`.
 - O Next lê arquivos `.env` só da pasta do app (`apps/web`), não da raiz. Sem `apps/web/.env`, valem os padrões de `apps/web/src/lib/env.ts` (Task 6), que apontam para `localhost`.
@@ -281,7 +281,7 @@ Clique no tile → `onTileClick` → `OfficeSession.move(to)` → `player:move`.
 
 `chat:send` → validação e limite → zona atual (em `ZONE`) pelo `PresenceReader` → grava `ChatMessage` no Postgres → `chat:message` para o escritório, para quem está na zona ou para as duas pessoas da DM. O painel carrega as 50 mensagens anteriores e as páginas mais antigas por REST (`GET /offices/:id/messages`). Detalhes: `docs/EVENTS.md` §13.4–13.5 e `docs/API.md`.
 
-### 5.5 Mídia (Fase 3)
+### 5.5 Mídia
 
 ```mermaid
 flowchart TD
@@ -299,9 +299,10 @@ flowchart TD
     privada -- "sai da zona" --> aberta
 ```
 
-- O cliente pede `POST /media/token` (`{ officeId, room }`) e conecta o `livekit-client` na sala devolvida.
+- O cliente (`OfficeMediaProvider`, da Voz) pede `POST /media/token` (`{ officeId, room }`) e conecta o `livekit-client` na sala devolvida. É uma conexão só, que segue a zona do avatar; o Vídeo desenha o que ela entrega (`useOfficeMedia()`).
 - Na área aberta, o volume depende só da distância (`tileDistance`, `VOICE_FULL_VOLUME_TILES`, `VOICE_SILENT_TILES`, `VOICE_SUBSCRIBE_TILES`, `VIDEO_BUBBLE_TILES`). Zonas `OPEN` não mudam quem ouve quem.
 - Cada sala privada é uma sala LiveKit separada, e só quem está dentro recebe o token. A privacidade é garantida pelo servidor, não pelo volume no cliente.
+- O token não basta: o LiveKit renova sozinho o de quem está conectado, e não cumpre a revogação (medido na versão 1.14.1). Por isso a API confere as salas a cada segundo e tira quem saiu do lugar. Se a pessoa volta com o token antigo, a sala troca de nome.
 - Compartilhar tela só existe dentro de sala privada. O estado de microfone, câmera e tela vai por `media:state` → `player:media`.
 
 ## 6. Módulos e donos
@@ -343,6 +344,11 @@ Fixados pelo Coordenador antes do disparo, com stubs que já compilam:
 - **API:** módulos Nest registrados e o barramento `DomainEvents` (`user.profile-updated`, `office.member-removed`, `office.map-updated`; ver `docs/EVENTS.md` §10).
 - **Web:** a página `apps/web/src/app/offices/[officeId]/page.tsx` compõe `OfficeSessionProvider` (`features/realtime`), `OfficeView` (`features/office`), `OfficeHud` (Frontend) e `ChatPanel` (`features/chat`). A interface `OfficeSession` está em `docs/EVENTS.md` §1.1.
 
+### 6.4 Pontos de integração da Fase 3
+
+- **API:** `MediaModule` registrado no `AppModule` e `LIVEKIT_ROOM_PREFIX`.
+- **Web:** `OfficeMediaProvider` e `useOfficeMedia()` (`features/voice/office-media.tsx`), a `MediaBar` (`components/media-bar.tsx`) com `VoiceControls` e `VideoControls`, e a `VideoStage` entre o mapa e o HUD.
+
 ## 7. Decisões
 
 | Decisão                                                | Por quê                                                                                                                                                                                                                                          | Onde                                                            |
@@ -377,5 +383,5 @@ Lacunas que os planos não fechavam, já decididas. O PROJECT §8 e o `CLAUDE.md
 2. **`apps/web/src/features/admin`**: da Administração, junto com `apps/web/src/app/admin` (Fase 4).
 3. **Convites** (`apps/api/src/modules/invites`): passam do Backend para a Administração na Fase 4 (F4-AD-01). O Backend não tem tarefa de convites.
 4. **`PUT /offices/:id/map`**: do Editor de mapas, num módulo novo `apps/api/src/modules/maps` (F4-ME-01). Ao salvar, publica `office.map-updated` no `DomainEvents`.
-5. **`media:state` no servidor**: do Multiplayer, na Fase 2 (grava em `PlayerState.media` e emite `player:media`). A Voz e o Vídeo só chamam `setMediaState` no cliente (EVENTS.md §12).
+5. **`media:state` no servidor**: do Multiplayer, na Fase 2 (grava em `PlayerState.media` e emite `player:media`). No cliente, só a Voz chama `setMediaState` (EVENTS.md §12).
 6. **Token expirado com o socket aberto**: resolvido na F1-05. O `AppIoAdapter` fecha o transporte quando o token vence; o cliente renova antes e reconecta, e o servidor só avisa a desconexão depois de 3 s (EVENTS.md §12).

@@ -93,31 +93,31 @@ Código → status HTTP. O mapa é o `ERROR_STATUS` da Task 5; `AppException(cod
 
 Rotas relativas à base `/api`. "Tarefa" é o ID em `docs/TASKS.md` que implementa a rota.
 
-| #   | Método e rota                           | Auth                                 | Entrada (`@vo/shared`)          | Saída                                        | Erros                                         | Fase | Tarefa   |
-| --- | --------------------------------------- | ------------------------------------ | ------------------------------- | -------------------------------------------- | --------------------------------------------- | ---- | -------- |
-| 1   | `POST /auth/register`                   | pública                              | corpo `registerInputSchema`     | 201 `AuthResponse` + cookie `vo_refresh`     | 400, 409 `EMAIL_TAKEN`                        | 2    | F2-BE-01 |
-| 2   | `POST /auth/login`                      | pública                              | corpo `loginInputSchema`        | 200 `AuthResponse` + cookie                  | 401 `INVALID_CREDENTIALS`, 429 `RATE_LIMITED` | 2    | F2-BE-01 |
-| 3   | `POST /auth/refresh`                    | cookie                               | —                               | 200 `AuthResponse` + cookie novo             | 401 `UNAUTHORIZED`                            | 2    | F2-BE-01 |
-| 4   | `POST /auth/logout`                     | cookie                               | —                               | 204, cookie apagado                          | —                                             | 2    | F2-BE-01 |
-| 5   | `GET /me`                               | user                                 | —                               | 200 `UserDto`                                | 401                                           | 2    | F2-BE-02 |
-| 6   | `PATCH /me`                             | user                                 | corpo `updateMeInputSchema`     | 200 `UserDto`                                | 400                                           | 2    | F2-BE-02 |
-| 7   | `PUT /me/avatar`                        | user                                 | corpo `avatarAppearanceSchema`  | 200 `UserDto`                                | 400                                           | 2    | F2-BE-02 |
-| 8   | `GET /offices`                          | user                                 | —                               | 200 `OfficeDto[]`                            | —                                             | 2    | F2-BE-03 |
-| 9   | `POST /offices`                         | user                                 | corpo `createOfficeInputSchema` | 201 `OfficeDto`                              | 400                                           | 2    | F2-BE-03 |
-| 10  | `GET /offices/:id`                      | membro                               | —                               | 200 `OfficeDetailDto`                        | 404                                           | 2    | F2-BE-03 |
-| 11  | `GET /offices/:id/messages`             | membro                               | query `chatHistoryQuerySchema`  | 200 `ChatMessageDto[]` (mais novas primeiro) | 400, 404, 409 `NOT_IN_ZONE`                   | 2    | F2-CH-01 |
-| 12  | `PATCH /offices/:id`                    | `OWNER`, `ADMIN`                     | corpo `updateOfficeInputSchema` | 200 `OfficeDto`                              | 403, 404                                      | 4    | F4-AD-01 |
-| 13  | `GET /offices/:id/members`              | membro                               | —                               | 200 `MemberDto[]`                            | 404                                           | 4    | F4-AD-01 |
-| 14  | `PATCH /offices/:id/members/:userId`    | `OWNER`                              | corpo `updateMemberInputSchema` | 200 `MemberDto`                              | 403, 404                                      | 4    | F4-AD-01 |
-| 15  | `DELETE /offices/:id/members/:userId`   | `OWNER`, `ADMIN` ou o próprio membro | —                               | 204                                          | 403, 404                                      | 4    | F4-AD-01 |
-| 16  | `POST /offices/:id/invites`             | `OWNER`, `ADMIN`                     | corpo `createInviteInputSchema` | 201 `InviteDto`                              | 403                                           | 4    | F4-AD-01 |
-| 17  | `GET /offices/:id/invites`              | `OWNER`, `ADMIN`                     | —                               | 200 `InviteDto[]`                            | 403                                           | 4    | F4-AD-01 |
-| 18  | `DELETE /offices/:id/invites/:inviteId` | `OWNER`, `ADMIN`                     | —                               | 204 (revoga)                                 | 403, 404                                      | 4    | F4-AD-01 |
-| 19  | `GET /invites/:token`                   | pública                              | —                               | 200 `InvitePreviewDto`                       | 404                                           | 4    | F4-AD-01 |
-| 20  | `POST /invites/:token/accept`           | user                                 | —                               | 200 `OfficeDto`                              | 410 `INVITE_INVALID`                          | 4    | F4-AD-01 |
-| 21  | `PUT /offices/:id/map`                  | `OWNER`, `ADMIN`                     | corpo `saveMapInputSchema`      | 200 `SaveMapResponse`                        | 400, 403, 409 `CONFLICT`                      | 4    | F4-ME-01 |
-| 22  | `POST /media/token`                     | membro do `officeId` do corpo        | corpo `mediaTokenInputSchema`   | 200 `MediaTokenResponse`                     | 404, 409 `NOT_IN_ZONE`                        | 3    | F3-VO-01 |
-| 23  | `GET /health`                           | pública                              | —                               | 200 `{ status, db, redis }`                  | 503                                           | 1    | F1-05    |
+| #   | Método e rota                           | Auth                                 | Entrada (`@vo/shared`)          | Saída                                        | Erros                                            | Fase | Tarefa   |
+| --- | --------------------------------------- | ------------------------------------ | ------------------------------- | -------------------------------------------- | ------------------------------------------------ | ---- | -------- |
+| 1   | `POST /auth/register`                   | pública                              | corpo `registerInputSchema`     | 201 `AuthResponse` + cookie `vo_refresh`     | 400, 409 `EMAIL_TAKEN`                           | 2    | F2-BE-01 |
+| 2   | `POST /auth/login`                      | pública                              | corpo `loginInputSchema`        | 200 `AuthResponse` + cookie                  | 401 `INVALID_CREDENTIALS`, 429 `RATE_LIMITED`    | 2    | F2-BE-01 |
+| 3   | `POST /auth/refresh`                    | cookie                               | —                               | 200 `AuthResponse` + cookie novo             | 401 `UNAUTHORIZED`                               | 2    | F2-BE-01 |
+| 4   | `POST /auth/logout`                     | cookie                               | —                               | 204, cookie apagado                          | —                                                | 2    | F2-BE-01 |
+| 5   | `GET /me`                               | user                                 | —                               | 200 `UserDto`                                | 401                                              | 2    | F2-BE-02 |
+| 6   | `PATCH /me`                             | user                                 | corpo `updateMeInputSchema`     | 200 `UserDto`                                | 400                                              | 2    | F2-BE-02 |
+| 7   | `PUT /me/avatar`                        | user                                 | corpo `avatarAppearanceSchema`  | 200 `UserDto`                                | 400                                              | 2    | F2-BE-02 |
+| 8   | `GET /offices`                          | user                                 | —                               | 200 `OfficeDto[]`                            | —                                                | 2    | F2-BE-03 |
+| 9   | `POST /offices`                         | user                                 | corpo `createOfficeInputSchema` | 201 `OfficeDto`                              | 400                                              | 2    | F2-BE-03 |
+| 10  | `GET /offices/:id`                      | membro                               | —                               | 200 `OfficeDetailDto`                        | 404                                              | 2    | F2-BE-03 |
+| 11  | `GET /offices/:id/messages`             | membro                               | query `chatHistoryQuerySchema`  | 200 `ChatMessageDto[]` (mais novas primeiro) | 400, 404, 409 `NOT_IN_ZONE`                      | 2    | F2-CH-01 |
+| 12  | `PATCH /offices/:id`                    | `OWNER`, `ADMIN`                     | corpo `updateOfficeInputSchema` | 200 `OfficeDto`                              | 403, 404                                         | 4    | F4-AD-01 |
+| 13  | `GET /offices/:id/members`              | membro                               | —                               | 200 `MemberDto[]`                            | 404                                              | 4    | F4-AD-01 |
+| 14  | `PATCH /offices/:id/members/:userId`    | `OWNER`                              | corpo `updateMemberInputSchema` | 200 `MemberDto`                              | 403, 404                                         | 4    | F4-AD-01 |
+| 15  | `DELETE /offices/:id/members/:userId`   | `OWNER`, `ADMIN` ou o próprio membro | —                               | 204                                          | 403, 404                                         | 4    | F4-AD-01 |
+| 16  | `POST /offices/:id/invites`             | `OWNER`, `ADMIN`                     | corpo `createInviteInputSchema` | 201 `InviteDto`                              | 403                                              | 4    | F4-AD-01 |
+| 17  | `GET /offices/:id/invites`              | `OWNER`, `ADMIN`                     | —                               | 200 `InviteDto[]`                            | 403                                              | 4    | F4-AD-01 |
+| 18  | `DELETE /offices/:id/invites/:inviteId` | `OWNER`, `ADMIN`                     | —                               | 204 (revoga)                                 | 403, 404                                         | 4    | F4-AD-01 |
+| 19  | `GET /invites/:token`                   | pública                              | —                               | 200 `InvitePreviewDto`                       | 404                                              | 4    | F4-AD-01 |
+| 20  | `POST /invites/:token/accept`           | user                                 | —                               | 200 `OfficeDto`                              | 410 `INVITE_INVALID`                             | 4    | F4-AD-01 |
+| 21  | `PUT /offices/:id/map`                  | `OWNER`, `ADMIN`                     | corpo `saveMapInputSchema`      | 200 `SaveMapResponse`                        | 400, 403, 409 `CONFLICT`                         | 4    | F4-ME-01 |
+| 22  | `POST /media/token`                     | membro do `officeId` do corpo        | corpo `mediaTokenInputSchema`   | 200 `MediaTokenResponse`                     | 403, 404, 409 `NOT_IN_OFFICE`, 409 `NOT_IN_ZONE` | 3    | F3-VO-01 |
+| 23  | `GET /health`                           | pública                              | —                               | 200 `{ status, db, redis }`                  | 503                                              | 1    | F1-05    |
 
 Além dos erros da tabela, valem para todas as rotas:
 
@@ -177,8 +177,10 @@ Além dos erros da tabela, valem para todas as rotas:
 **Mídia (F3-VO-01)**
 
 - `room: { type: 'open' }` → sala LiveKit `office:{officeId}:open`. `room: { type: 'zone', zoneId }` → `office:{officeId}:zone:{zoneId}`. Os nomes saem de `mediaRoomName`.
-- `open`: basta ser membro. `zone`: precisa estar na zona agora (senão 409 `NOT_IN_ZONE`). A tranca de sala não é checada aqui: desde a Fase 2 ela é garantida pelo movimento, porque ninguém de fora entra numa sala trancada (`docs/EVENTS.md` §5).
-- Resposta: `url` (o `LIVEKIT_URL`), `token` (JWT do LiveKit assinado com `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET` pelo `livekit-server-sdk`) e `roomName`.
+- `open`: precisa estar no escritório agora (senão 409 `NOT_IN_OFFICE`), para ninguém ouvir sem aparecer. `zone`: precisa estar na zona agora (zona inexistente ou de fora dela → 409 `NOT_IN_ZONE`), e a zona precisa ser `PRIVATE` (zona `OPEN` não tem sala própria → 403 `FORBIDDEN`, como no `zone:lock`). A tranca de sala não é checada aqui: desde a Fase 2 ela é garantida pelo movimento, porque ninguém de fora entra numa sala trancada (`docs/EVENTS.md` §5).
+- O token vale 60 s, só para aquela sala, com `identity` igual ao `userId`. Publica microfone e câmera e, em sala privada, também a tela. O LiveKit recusa o resto.
+- **Quem sai do lugar é tirado da sala do LiveKit** pela API, em cerca de 2 s. Quem insiste com o token antigo faz a sala trocar de nome: os outros pedem outro token e voltam em menos de 1 s, e o antigo não serve mais. O cliente trata toda desconexão que não pediu do mesmo jeito: pede um token novo.
+- Resposta (`Cache-Control: no-store`): `url` (o `LIVEKIT_URL`; a web não tem outra configuração do endereço), `token` (JWT do LiveKit assinado com `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET` pelo `livekit-server-sdk`) e `roomName` (o nome no LiveKit, com o prefixo do ambiente).
 
 **Saúde (F1-05)**
 
@@ -398,7 +400,7 @@ Um `MEMBER` pedindo o histórico de uma zona onde não está:
 
 Decisões que o plano não fecha. O Coordenador resolve e atualiza este arquivo; os pontos resolvidos ficam marcados, com a numeração mantida (o código cita os itens pelo número).
 
-1. **`room.type: 'zone'` com zona `OPEN`.** Zonas `OPEN` não têm sala LiveKit própria (PROJECT §7.7). O erro para esse caso não está definido. Fica para o plano da Fase 3.
+1. **`room.type: 'zone'` com zona `OPEN` (resolvido).** 403 `FORBIDDEN`: zonas `OPEN` não têm sala LiveKit própria (PROJECT §7.7).
 2. **Nome alterado em `PATCH /me` (resolvido).** Quando o `displayName` muda, a API publica `user.profile-updated`, como no `PUT /me/avatar`, e o Multiplayer emite `player:updated`. Nome igual ao atual não grava nem publica.
 3. **`ZONE_LOCKED` (resolvido).** O `player:move` devolve esse código quando o destino fica dentro de uma sala trancada (docs/EVENTS.md).
 4. **Cookie `Secure` em produção.** Em HTTPS o `vo_refresh` também deve ser `Secure`. Fica para a Fase 6. Na mesma fase: atrás de um proxy reverso, a API precisa de `trust proxy`; sem ele, o `req.ip` é o do proxy e o limite de login (por IP + e-mail) passa a valer só por e-mail.

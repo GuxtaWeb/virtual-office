@@ -91,4 +91,14 @@ describe('loadEnv', () => {
     expect(Object.isFrozen(env)).toBe(true);
     expect(env).not.toHaveProperty('PATH');
   });
+
+  it('LIVEKIT_ROOM_PREFIX separa ambientes que dividem um servidor LiveKit; sem ela, nada', () => {
+    expect(loadEnv(validSource).LIVEKIT_ROOM_PREFIX).toBe('');
+    expect(loadEnv({ ...validSource, LIVEKIT_ROOM_PREFIX: 'e2e:' }).LIVEKIT_ROOM_PREFIX).toBe(
+      'e2e:',
+    );
+    expect(() => loadEnv({ ...validSource, LIVEKIT_ROOM_PREFIX: 'e2e' })).toThrow(
+      /LIVEKIT_ROOM_PREFIX/,
+    );
+  });
 });
