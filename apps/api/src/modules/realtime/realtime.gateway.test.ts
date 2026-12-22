@@ -320,6 +320,21 @@ describe('office:join', () => {
     expect(await h.app.get(PresenceReader).listPlayers(OFFICE)).toEqual([]);
   });
 
+  it('com o spawn ocupado, quem chega aparece num tile ao lado, e não por cima de alguém', async () => {
+    const h = harness!;
+    const ana = await connect(h, 'ana');
+    await join(ana);
+    const bruno = await connect(h, 'bruno');
+    const joined = next(ana, 'player:joined');
+    const { players } = await join(bruno);
+
+    const { spawn } = h.map;
+    const tileOf = (userId: string) => players.find((p) => p.userId === userId)?.move.from;
+    expect(tileOf('ana')).toEqual(spawn);
+    expect(tileOf('bruno')).toEqual({ x: spawn.x + 1, y: spawn.y });
+    expect((await joined).move.from).toEqual(tileOf('bruno'));
+  });
+
   it('dois clientes se veem: quem estava recebe player:joined e quem chega vê os dois', async () => {
     const h = harness!;
     const ana = await connect(h, 'ana');

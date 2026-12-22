@@ -8,7 +8,7 @@ import {
 } from './catalog.js';
 import { MAP_MAX_SIZE, MAP_MIN_SIZE } from './constants.js';
 import type { Direction, TilePos } from './iso.js';
-import type { WalkGrid } from './pathfinding.js';
+import { findNearestTile, type WalkGrid } from './pathfinding.js';
 
 export const tilePosSchema = z.object({
   x: z
@@ -135,6 +135,20 @@ export function createZoneLookup(map: OfficeMapData): (p: TilePos) => ZoneDef | 
     const zi = owner[p.y * map.width + p.x]!;
     return zi >= 0 ? map.zones[zi]! : null;
   };
+}
+
+/**
+ * Onde aparece quem entra: no `spawn` ou, se já tem alguém nele, no tile livre mais perto, sem
+ * sair da zona do `spawn`. Com a zona cheia, no próprio `spawn`.
+ */
+export function entryTile(map: OfficeMapData, occupied: readonly TilePos[]): TilePos {
+  const taken = new Set(occupied.map((tile) => tileIndex(map, tile)));
+  const isFree = (tile: TilePos) => !taken.has(tileIndex(map, tile));
+  if (isFree(map.spawn)) return map.spawn;
+  const zoneOf = createZoneLookup(map);
+  const zoneId = zoneOf(map.spawn)?.id;
+  const inZone = (tile: TilePos) => zoneOf(tile)?.id === zoneId;
+  return findNearestTile(buildWalkGrid(map), map.spawn, isFree, inZone) ?? map.spawn;
 }
 
 /** Schema completo do mapa, com as regras de consistência entre campos. */

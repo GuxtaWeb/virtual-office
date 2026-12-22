@@ -276,6 +276,7 @@ sequenceDiagram
 - **Queda do socket:** o jogador continua no escritório por `PRESENCE_GRACE_MS` = 30 s, com `connected: false`. A sala recebe `player:presence { userId, connected: false }`. O `MoveState` continua valendo e termina sozinho.
 - **Volta dentro de 30 s:** o cliente reconecta sozinho (backoff do próprio Socket.IO), refaz `office:join` e recebe um snapshot novo, sem duplicar nada. A sala recebe `player:presence { userId, connected: true }`. Ninguém vê a pessoa sair e entrar.
 - **Sem volta em 30 s:** a presença é apagada, a sala recebe `player:left { userId }` e, se a sala privada onde a pessoa estava ficou vazia, a tranca cai (§5). Se a pessoa voltar depois, é uma entrada nova, no `spawn`.
+- **Entrada nova:** a pessoa aparece no `spawn` do mapa. Se já tem alguém parado nele, ou a caminho dele, aparece no tile livre mais perto, sem sair da zona do `spawn` (`entryTile`, em `@vo/shared`): ninguém entra por cima de outra pessoa.
 - **`office:leave`:** sai na hora, com `player:left` sem tolerância. O cliente web o envia ao sair da página do escritório (voltar aos escritórios, abrir o editor de avatar, sair da conta) e só desliga o socket depois do ack, ou de 1 s sem resposta: o Socket.IO ignora um evento que chega junto com a desconexão. F5 e fechar a aba contam como queda e têm a tolerância de 30 s.
 
 ```mermaid
@@ -373,7 +374,7 @@ sequenceDiagram
         S-->>O: player:presence { userId, connected: true }
     else entrada nova
         S->>S: já tem MAX_PLAYERS_PER_OFFICE (50)? → OFFICE_FULL
-        S->>R: PlayerState com idleMove(map.spawn, now)
+        S->>R: PlayerState com idleMove(entryTile(map, ocupados), now)
         S-->>O: player:joined PlayerState
     end
     S->>S: socket entra em office:{id}; socket.data.officeId = officeId

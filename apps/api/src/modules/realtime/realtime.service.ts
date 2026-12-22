@@ -10,6 +10,8 @@ import {
   MEDIA_OFF,
   createZoneLookup,
   currentTile,
+  entryTile,
+  finalTile,
   idleMove,
   type MediaState,
   type MoveState,
@@ -171,7 +173,8 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy, BeforeApp
 
   /**
    * Ocupa a presença do usuário com este socket. Se ela ainda vale (reconexão ou outra aba),
-   * mantém o `MoveState` e a mídia; senão, entra nova no `spawn`.
+   * mantém o `MoveState` e a mídia; senão, entra nova no `spawn` ou, se já tem alguém parado (ou
+   * chegando) nele, no tile livre ao lado (`entryTile`).
    */
   private async claimSeat(
     socket: TypedSocket,
@@ -181,6 +184,14 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy, BeforeApp
     map: OfficeMapData,
   ): Promise<SeatClaim> {
     const { userId } = socket.data.user;
+    const present = this.presence.livePlayers(
+      await this.presence.listRecords(officeId),
+      this.clock.now(),
+    );
+    const entry = entryTile(
+      map,
+      present.filter((player) => player.userId !== userId).map((player) => finalTile(player.move)),
+    );
     let previous: PresenceRecord | null = null;
     const claim = () =>
       this.presence.update(
@@ -195,7 +206,7 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy, BeforeApp
                 userId,
                 ...profile,
                 role,
-                move: idleMove(map.spawn, now),
+                move: idleMove(entry, now),
                 connected: true,
                 media: MEDIA_OFF,
               };

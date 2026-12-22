@@ -174,3 +174,28 @@ function reconstruct(cameFrom: Int32Array, start: number, goal: number, width: n
   }
   return path.reverse();
 }
+
+/**
+ * O tile mais perto de `from`, em passos, que passa em `accept`, ou `null`. A busca só anda por
+ * tiles caminháveis que passam em `within`; empates seguem a ordem fixa de vizinhos.
+ */
+export function findNearestTile(
+  g: WalkGrid,
+  from: TilePos,
+  accept: (tile: TilePos) => boolean,
+  within: (tile: TilePos) => boolean = () => true,
+): TilePos | null {
+  const seen = new Set([from.y * g.width + from.x]);
+  const queue: TilePos[] = [from];
+  for (const tile of queue) {
+    if (accept(tile)) return tile;
+    for (const [dx, dy] of NEIGHBORS) {
+      const next = { x: tile.x + dx, y: tile.y + dy };
+      const index = next.y * g.width + next.x;
+      if (!isWalkable(g, next) || seen.has(index) || !within(next)) continue;
+      seen.add(index);
+      queue.push(next);
+    }
+  }
+  return null;
+}

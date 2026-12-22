@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FURNITURE_CATALOG, FURNITURE_KINDS, type FurnitureKind } from './catalog.js';
-import type { Direction } from './iso.js';
+import { MAX_PLAYERS_PER_OFFICE } from './constants.js';
+import type { Direction, TilePos } from './iso.js';
 import {
   buildWalkGrid,
   createZoneLookup,
+  entryTile,
   furnitureFootprint,
   officeMapSchema,
   seatFacing,
@@ -186,5 +188,40 @@ describe('furnitureFootprint', () => {
       { x: 2, y: 3 },
       { x: 2, y: 4 },
     ]);
+  });
+});
+
+describe('entryTile', () => {
+  const map = createDefaultOfficeMap();
+  const { spawn } = map;
+  const beside = { x: spawn.x + 1, y: spawn.y };
+
+  it('com o spawn livre, é o spawn', () => {
+    expect(entryTile(map, [])).toEqual(spawn);
+    expect(entryTile(map, [beside])).toEqual(spawn);
+  });
+
+  it('com o spawn ocupado, é um tile livre ao lado', () => {
+    expect(entryTile(map, [spawn])).toEqual(beside);
+  });
+
+  it('o escritório lotado entra sem ninguém em cima de ninguém, todos na zona do spawn', () => {
+    const grid = buildWalkGrid(map);
+    const zoneOf = createZoneLookup(map);
+    const taken: TilePos[] = [];
+    for (let i = 0; i < MAX_PLAYERS_PER_OFFICE; i++) taken.push(entryTile(map, taken));
+    expect(new Set(taken.map((t) => tileIndex(map, t))).size).toBe(MAX_PLAYERS_PER_OFFICE);
+    for (const tile of taken) {
+      expect(isWalkable(grid, tile)).toBe(true);
+      expect(zoneOf(tile)?.id).toBe('reception');
+    }
+  });
+
+  it('sem tile livre na zona do spawn, é o spawn: ninguém entra direto em outra sala', () => {
+    const small = structuredClone(map);
+    const reception = small.zones.find((zone) => zone.id === 'reception')!;
+    reception.tiles = [tileIndex(small, spawn), tileIndex(small, beside)];
+    expect(entryTile(small, [spawn])).toEqual(beside);
+    expect(entryTile(small, [spawn, beside])).toEqual(spawn);
   });
 });
