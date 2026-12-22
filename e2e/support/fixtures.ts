@@ -9,6 +9,7 @@ export const PASSWORD = 'senha-do-e2e';
 export const newEmail = (name: string) => `${name.toLowerCase()}-${randomUUID()}@e2e.local`;
 
 interface Pair {
+  officeId: string;
   officeName: string;
   ana: OfficeScreen;
   bruno: OfficeScreen;
@@ -31,7 +32,8 @@ async function newPerson(browser: Browser, displayName: string, shirt: ClothColo
   const offices = await context.request.get(`${API_URL}/api/offices`, { headers });
   const [office] = (await offices.json()) as OfficeDto[];
   const page = await context.newPage();
-  return { context, user, office: office!, screen: new OfficeScreen(page, shirt) };
+  const screen = new OfficeScreen(page, shirt, { userId: user.id, accessToken });
+  return { context, user, office: office!, screen };
 }
 
 /** Ainda não há convite (Fase 4): o segundo membro entra direto no banco. */
@@ -66,7 +68,12 @@ export const test = base.extend<{ pair: Pair }>({
     await ana.screen.expectToSee(bruno.screen);
     await bruno.screen.expectToSee(ana.screen);
 
-    await use({ officeName: ana.office.name, ana: ana.screen, bruno: bruno.screen });
+    await use({
+      officeId: ana.office.id,
+      officeName: ana.office.name,
+      ana: ana.screen,
+      bruno: bruno.screen,
+    });
     await Promise.all([ana.context.close(), bruno.context.close()]);
   },
 });
